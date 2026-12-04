@@ -73,9 +73,10 @@ painel (/<imobiliaria>/admin)
   o OpenAPI** (criação, upload pré-assinado, `/process` com Idempotency-Key, polling, download,
   402 sem créditos, 409 sem arquivo, webhook com assinatura válida/inválida); renderização de um
   splat interno real no tour e calibração ao vivo (scripts de teste ficaram fora do repositório).
-- O adaptador do Splat3D **nunca rodou contra a API real** (sem chave neste ambiente). O primeiro
-  teste real pode revelar ajustes. Em especial: o upload vai do navegador direto para a URL
-  pré-assinada, o que exige CORS liberado no bucket deles.
+- Contra a **API real** do Splat3D só foram testados: criar cena (`POST /v1/scenes` com `training.cap_max`,
+  resposta com `scene_id` e `upload_url`), consultar (`GET`, status `uploading`) e apagar. **Ainda não
+  rodaram** o upload do arquivo, `/process`, o polling até `complete`, o download e o webhook.
+  O upload vai do navegador direto para o bucket pré-assinado (Cloudflare R2), o que exige CORS liberado.
 - Armazenamento em **disco local** (`.data/`): serve para desenvolvimento. Na Vercel o disco é
   efêmero e somente leitura; **sem trocar isso o pipeline não funciona em produção**. Trocar
   `lib/pipeline/store.ts` por banco (metadados) + Vercel Blob/S3 (arquivos). A interface é pequena.
