@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# imob3D
 
-## Getting Started
+Sites white-label para imobiliárias, com **tour 3D / realidade aumentada** em cada imóvel
+(mobiliado ou vazio).
 
-First, run the development server:
+## Rodar
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- `/` — página da plataforma, com 3 imobiliárias de demonstração
+- `/vertice`, `/casaverde`, `/urbano` — o mesmo código com marcas diferentes
+- `/<imobiliaria>/imovel/<id>` — página do imóvel com tour embutido
+- `/<imobiliaria>/imovel/<id>/tour` — tela cheia (o link/QR code que o cliente abre no celular)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Como funciona
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Personalização**: cada imobiliária é um objeto em `lib/tenants.ts` (nome, logo, cores, fontes
+  do Google Fonts, cantos, contato). O layout injeta isso como variáveis CSS.
+- **Imóveis**: `lib/properties.ts` (fotos, preço, estilo do tour).
+- **Tour**: `components/tour/` (three.js + WebXR). Andar com joystick/WASD, arrastar para olhar,
+  giroscópio no celular, alternar mobiliado/vazio, e AR em tamanho real onde o navegador suporta
+  (Android/Chrome e headsets).
+- A planta do tour está escrita à mão em `lib/tour-layout.ts`. É um stand-in para o modelo gerado
+  a partir das fotos/vídeo.
 
-## Learn More
+## Próximos passos
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Painel admin + banco (Postgres) + storage para upload de fotos/vídeo.
+2. Pipeline de reconstrução 3D a partir de vídeo/fotos (Gaussian splatting / photogrammetry,
+   por serviço próprio ou API) → modelo `.glb`; o carregamento no viewer substitui `tour-layout.ts`.
+3. Versão "mobiliada": mobília virtual (staging) gerada por IA ou catálogo de móveis 3D.
+4. iPhone: AR via Quick Look (exporta `.usdz`), pois o Safari não tem WebXR.
+5. Domínio próprio / subdomínio por imobiliária (`proxy.ts` mapeando host → tenant).
+6. Leads (formulário, WhatsApp, agenda de visitas).
