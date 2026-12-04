@@ -54,7 +54,7 @@ export default function Platform() {
 
       <h2 className="mt-14 text-2xl">Páginas de corretores</h2>
       <p className="mt-1 text-muted">
-        A mesma plataforma para o corretor autônomo: uma landing pessoal e um painel para cadastrar e editar os próprios imóveis.
+        Cada corretor tem a landing pessoal no próprio domínio. Quem cadastra e atualiza os imóveis é a imob3D, como parte da assinatura mensal.
       </p>
       <div className="mt-6 grid gap-5 md:grid-cols-3">
         {brokers.map((t) => (
@@ -84,11 +84,11 @@ export default function Platform() {
         ))}
       </div>
       <p className="mt-4 text-sm text-muted">
-        O painel de cada um fica em <code>/&lt;nome&gt;/painel</code> (por exemplo,{" "}
-        <Link href="/rafaela/painel" className="underline">
-          /rafaela/painel
+        Área do operador:{" "}
+        <Link href="/admin" className="underline">
+          /admin
         </Link>
-        ).
+        .
       </p>
 
       <h2 className="mt-14 text-2xl">Como funciona</h2>

@@ -172,11 +172,11 @@ function PropertyForm({
 export default function PainelClient({
   tenantId,
   tenantName,
-  isBroker,
+  domain,
 }: {
   tenantId: string;
   tenantName: string;
-  isBroker: boolean;
+  domain?: string;
 }) {
   const [key, setKey] = useState<string | null>(null);
   const [list, setList] = useState<Property[] | null>(null);
@@ -251,21 +251,25 @@ export default function PainelClient({
     };
   };
 
-  const publicUrl = `${origin}/${tenantId}`;
+  // o cliente divulga o domínio próprio; sem domínio ainda, vale o endereço da plataforma
+  const publicUrl = domain ? `https://${domain}` : `${origin}/${tenantId}`;
   const published = list?.filter((p) => p.published !== false).length ?? 0;
 
   return (
     <main className="mx-auto max-w-4xl px-5 py-10">
-      <p className="text-sm font-semibold tracking-widest text-accent uppercase">Painel</p>
-      <h1 className="mt-1 text-3xl">{isBroker ? "Meus imóveis" : `Imóveis de ${tenantName}`}</h1>
+      <p className="text-sm font-semibold tracking-widest text-accent uppercase">Painel do operador</p>
+      <h1 className="mt-1 text-3xl">Imóveis de {tenantName}</h1>
       <p className="mt-2 text-muted">
-        Cadastre, edite o preço e publique. O que você salva aparece na hora no seu site.
+        Cadastre, edite o preço e publique. O que você salva aparece na hora no site do cliente.
+        <Link href="/admin" className="ml-1 underline">
+          Todos os clientes
+        </Link>
       </p>
 
       <section className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-(--radius) bg-surface-alt p-4 ring-1 ring-ink/10">
         <div className="min-w-0 text-sm">
-          <p className="font-semibold">Seu site</p>
-          <Link href={`/${tenantId}`} className="break-all text-brand underline">
+          <p className="font-semibold">Site do cliente {!domain && <span className="font-normal text-muted">(sem domínio próprio ainda)</span>}</p>
+          <Link href={domain ? publicUrl : `/${tenantId}`} className="break-all text-brand underline">
             {publicUrl}
           </Link>
         </div>
@@ -277,7 +281,7 @@ export default function PainelClient({
             Copiar link
           </button>
           <a
-            href={`https://wa.me/?text=${encodeURIComponent(`Veja meus imóveis com tour 3D: ${publicUrl}`)}`}
+            href={`https://wa.me/?text=${encodeURIComponent(`Veja os imóveis com tour 3D: ${publicUrl}`)}`}
             className="rounded-(--radius) bg-brand px-3 py-2 text-sm font-semibold text-brand-ink"
           >
             Enviar no WhatsApp
@@ -296,7 +300,7 @@ export default function PainelClient({
           className={input}
         />
         <span className="mt-1 block text-xs text-muted">
-          Protótipo: ainda não há login por usuário. A chave fica só neste navegador.
+          Acesso só do operador. A chave fica salva apenas neste navegador.
         </span>
       </label>
 

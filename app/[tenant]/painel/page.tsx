@@ -17,5 +17,5 @@ async function Body({ params }: PageProps<"/[tenant]/painel">) {
   const { tenant: id } = await params;
   const tenant = getTenant(id);
   if (!tenant) notFound();
-  return <PainelClient tenantId={id} tenantName={tenant.name} isBroker={tenant.kind === "corretor"} />;
+  return <PainelClient tenantId={id} tenantName={tenant.name} domain={tenant.domains?.[0]} />;
 }

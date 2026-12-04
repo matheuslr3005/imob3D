@@ -15,8 +15,7 @@ npm run dev   # http://localhost:3000
 - `/<imobiliaria>/imovel/<id>` — página do imóvel com tour embutido
 - `/<imobiliaria>/imovel/<id>/tour` — tela cheia (o link/QR code que o cliente abre no celular)
 - `/<imobiliaria>/admin` — envio de vídeo/fotos e acompanhamento do processamento 3D
-- `/rafaela` — **landing de corretor** (demonstração); `/<tenant>/painel` — painel para cadastrar e editar imóveis
-  (funciona para imobiliárias e corretores)
+- `/rafaela` — **landing de corretor** (demonstração); `/admin` — área do operador (clientes, painel de imóveis)
 
 ## Como funciona
 
@@ -29,21 +28,29 @@ npm run dev   # http://localhost:3000
 - A planta do tour está escrita à mão em `lib/tour-layout.ts`: só paredes, pisos, bancada e louças,
   sem móveis soltos. É um stand-in para o modelo gerado a partir das fotos/vídeo.
 
-## Corretor autônomo (protótipo)
+## Modelo de negócio: um domínio por cliente, edição feita pelo operador
 
-Um corretor é um tenant com `kind: "corretor"` e um bloco `broker` (nome, bio, regiões, foto) em
-`lib/tenants.ts`. A landing pessoal está em `components/BrokerHome.tsx`; o resto (imóveis, tour, 3D) é igual.
+Cada cliente (imobiliária ou corretor) tem o **próprio domínio**. **Não há login do cliente**: quem
+cadastra e atualiza imóveis e 3D é o operador (a assinatura mensal cobre esse serviço).
 
-- **Painel** (`/<tenant>/painel`): criar, editar (preço, título, área, quartos, descrição…), publicar/despublicar
-  e excluir imóveis; mostra se já existe 3D mobiliado/vazio e leva ao envio de vídeo. O que se salva aparece
-  na hora no site público.
-- **Dados**: `lib/property-store.ts` (um arquivo por tenant em `.data/properties/`, partindo do seed de
-  `lib/properties.ts`) e API em `/api/properties` (protegida por `ADMIN_KEY`). Só os campos de
-  `lib/property-input.ts` são editáveis; `id` e `tenantId` nunca vêm do cliente.
-- **Limites do protótipo**: disco local (como o das capturas, não serve na Vercel; trocar por banco);
-  sem login por usuário (mesma chave de admin); sem upload de fotos (placeholders coloridos); a página de um
-  imóvel inexistente responde 200 com a tela "não encontrado" (a resposta já começou a ser transmitida);
-  o corretor ainda não edita o próprio perfil (nome, bio, cores) pelo painel, só em `lib/tenants.ts`.
+- **Cliente** = uma entrada em `lib/tenants.ts` (marca, contato, `domains`). Corretor autônomo:
+  `kind: "corretor"` + bloco `broker`; a landing pessoal é `components/BrokerHome.tsx`.
+- **Domínio → site**: `proxy.ts` lê o host. `rafaeladuarte.test/imovel/x` é servido como
+  `/rafaela/imovel/x` (rewrite interno; a URL fica limpa). Qualquer outro host é o domínio da plataforma.
+- **Telas do operador** (só no domínio da plataforma; nos domínios dos clientes dão 404): `/admin` (lista
+  de clientes), `/<cliente>/painel` (criar, editar preço e dados, publicar/despublicar, excluir imóveis),
+  `/<cliente>/admin` (capturas 3D) e `/<cliente>/admin/calibrar/<id>`. Tudo pede a `ADMIN_KEY`.
+- **Dados**: `lib/property-store.ts` (um arquivo por cliente em `.data/properties/`, partindo do seed de
+  `lib/properties.ts`) e API em `/api/properties`. Só os campos de `lib/property-input.ts` são
+  editáveis; `id` e `tenantId` nunca vêm do cliente.
+- **Para colocar um domínio no ar** (ainda não feito): adicionar o domínio ao projeto na hospedagem
+  (Vercel), apontar o DNS no registrador e incluir o domínio em `domains`.
+- **Limites do protótipo**: disco local (não serve na Vercel; trocar por banco); sem upload de fotos
+  (placeholders coloridos); a página de um imóvel inexistente responde 200 com a tela "não encontrado";
+  o perfil do corretor (nome, bio, cores) só se edita em `lib/tenants.ts`; cobrança da assinatura não existe.
+- **Testar um domínio em desenvolvimento**: `allowedDevOrigins` (em `next.config.ts`) já libera os
+  domínios dos clientes; é preciso apontar o nome para 127.0.0.1 (arquivo hosts). Use `npm run build &&
+  npm start` para testar o comportamento real.
 
 ## Pipeline foto/vídeo → 3D
 

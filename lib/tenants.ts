@@ -17,6 +17,11 @@ export type Tenant = {
   id: string;
   /** "corretor" = landing pessoal de um corretor autônomo; padrão = site de imobiliária */
   kind?: "imobiliaria" | "corretor";
+  /**
+   * Domínios próprios deste cliente (sem protocolo nem porta). O proxy.ts serve o site do cliente
+   * na raiz desses domínios. Quem edita é o operador, pelo painel no domínio da plataforma.
+   */
+  domains?: string[];
   broker?: Broker;
   name: string;
   tagline: string;
@@ -139,6 +144,7 @@ export const tenants: Record<string, Tenant> = {
   rafaela: {
     id: "rafaela",
     kind: "corretor",
+    domains: ["rafaeladuarte.test"], // domínio de exemplo (.test é reservado, não existe na internet)
     name: "Rafaela Duarte",
     tagline: "Corretora de imóveis em Florianópolis",
     heroTitle: "Conheça o apartamento antes de sair de casa.",
@@ -180,3 +186,10 @@ export const tenantList = Object.values(tenants);
 // hasOwn: ids como "constructor" ou "toString" não podem achar nada em Object.prototype
 export const getTenant = (id: string): Tenant | undefined =>
   Object.hasOwn(tenants, id) ? tenants[id] : undefined;
+
+/** Host da requisição → cliente dono do domínio ("www." e porta são ignorados). */
+export const tenantByHost = (host: string | null | undefined): Tenant | undefined => {
+  if (!host) return undefined;
+  const h = host.toLowerCase().split(":")[0].replace(/^www\./, "");
+  return tenantList.find((t) => t.domains?.includes(h));
+};
