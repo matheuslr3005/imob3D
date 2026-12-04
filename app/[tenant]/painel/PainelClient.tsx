@@ -186,6 +186,7 @@ export default function PainelClient({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null); // id | "new"
   const [origin, setOrigin] = useState("");
+  const [status, setStatus] = useState<{ database: string; databaseOk: boolean; models: string } | null>(null);
 
   useEffect(() => {
     // a chave de admin e o endereço do site só existem no navegador
@@ -209,6 +210,8 @@ export default function PainelClient({
     setError(null);
     setList((await pr.json()).properties);
     if (cr.ok) setCaptures((await cr.json()).captures);
+    const sr = await fetch("/api/status", { headers: headers() });
+    if (sr.ok) setStatus(await sr.json());
   }, [tenantId, headers]);
 
   useEffect(() => {
@@ -265,6 +268,13 @@ export default function PainelClient({
           Todos os clientes
         </Link>
       </p>
+
+      {status && (
+        <p className="mt-3 text-xs text-muted" data-testid="storage-status">
+          Banco: {status.database === "postgres" ? (status.databaseOk ? "Postgres conectado ✓" : "Postgres NÃO responde ✗") : status.database === "arquivos" ? "arquivos locais (só desenvolvimento)" : "não configurado ✗ (só demonstração; edições não salvam)"}
+          {" · "}Modelos 3D: {status.models === "blob" ? "Blob ✓" : status.models === "arquivos" ? "disco local (só desenvolvimento)" : "não configurado ✗"}
+        </p>
+      )}
 
       <section className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-(--radius) bg-surface-alt p-4 ring-1 ring-ink/10">
         <div className="min-w-0 text-sm">
