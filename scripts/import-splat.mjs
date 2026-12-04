@@ -9,7 +9,7 @@
  * Recusa rodar com NODE_ENV=production.
  */
 import { randomBytes } from "node:crypto";
-import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 if (process.env.NODE_ENV === "production") {
