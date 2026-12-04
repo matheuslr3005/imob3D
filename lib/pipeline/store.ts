@@ -2,13 +2,12 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { assertWritable, db, diskAllowed, hasDb } from "../db";
 import type { Capture, CaptureVariant } from "./types";
 
 /**
- * Armazenamento em disco, só para desenvolvimento / servidor único.
- *
- * ATENÇÃO: o disco da Vercel é efêmero e somente leitura. Em produção, trocar este módulo por
- * banco de dados (metadados) + Vercel Blob / S3 (arquivos). A interface pública é pequena de propósito.
+ * Metadados das capturas: Postgres quando há DATABASE_URL; senão arquivos em .data/ (só desenvolvimento).
+ * Os ARQUIVOS dos modelos (.ply/.spz) ainda ficam em disco: em produção falta o Vercel Blob (pendente).
  */
 const ROOT = path.join(process.cwd(), ".data");
 const CAPTURES = path.join(ROOT, "captures");
@@ -30,8 +29,7 @@ export const filePath = (name: string) => {
   return path.join(FILES, name);
 };
 
-export const getCapture = async (id: string): Promise<Capture | null> => {
-  if (!isCaptureId(id)) return null;
+const diskGet = async (id: string): Promise<Capture | null> => {
   try {
     return JSON.parse(await readFile(path.join(CAPTURES, `${id}.json`), "utf8")) as Capture;
   } catch {
@@ -39,9 +37,9 @@ export const getCapture = async (id: string): Promise<Capture | null> => {
   }
 };
 
-export const saveCapture = async (c: Capture): Promise<Capture> => {
+const diskSave = async (next: Capture): Promise<Capture> => {
   await ensure();
-  const next = { ...c, updatedAt: new Date().toISOString() };
+  const c = next;
   const target = path.join(CAPTURES, `${c.id}.json`);
   const tmp = `${target}.${randomBytes(4).toString("hex")}.tmp`;
   await writeFile(tmp, JSON.stringify(next, null, 2));
@@ -49,12 +47,14 @@ export const saveCapture = async (c: Capture): Promise<Capture> => {
   return next;
 };
 
-export const listCaptures = async (filter?: { tenantId?: string; propertyId?: string }) => {
+type Filter = { tenantId?: string; propertyId?: string };
+
+const diskList = async (filter?: Filter) => {
   await ensure();
   const out: Capture[] = [];
   for (const f of await readdir(CAPTURES)) {
     if (!f.endsWith(".json")) continue;
-    const c = await getCapture(f.slice(0, -5));
+    const c = await diskGet(f.slice(0, -5));
     if (!c) continue;
     if (filter?.tenantId && c.tenantId !== filter.tenantId) continue;
     if (filter?.propertyId && c.propertyId !== filter.propertyId) continue;
@@ -63,8 +63,64 @@ export const listCaptures = async (filter?: { tenantId?: string; propertyId?: st
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 };
 
-export const findByProviderScene = async (providerSceneId: string) =>
-  (await listCaptures()).find((c) => c.providerSceneId === providerSceneId) ?? null;
+// ───────────────────────── Postgres
+
+const pgGet = async (id: string): Promise<Capture | null> => {
+  const r = await (await db()).query("select data from captures where id = $1", [id]);
+  return r.rowCount ? (r.rows[0].data as Capture) : null;
+};
+
+const pgSave = async (c: Capture): Promise<Capture> => {
+  await (await db()).query(
+    `insert into captures (id, tenant_id, property_id, variant, status, provider_scene_id, data, created_at, updated_at)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     on conflict (id) do update set status = excluded.status, provider_scene_id = excluded.provider_scene_id,
+       data = excluded.data, updated_at = excluded.updated_at`,
+    [c.id, c.tenantId, c.propertyId, c.variant, c.status, c.providerSceneId ?? null, JSON.stringify(c), c.createdAt, c.updatedAt],
+  );
+  return c;
+};
+
+const pgList = async (filter?: Filter): Promise<Capture[]> => {
+  const where: string[] = [];
+  const args: string[] = [];
+  if (filter?.tenantId) where.push(`tenant_id = $${args.push(filter.tenantId)}`);
+  if (filter?.propertyId) where.push(`property_id = $${args.push(filter.propertyId)}`);
+  const r = await (await db()).query(
+    `select data from captures ${where.length ? `where ${where.join(" and ")}` : ""} order by created_at desc`,
+    args,
+  );
+  return r.rows.map((row) => row.data as Capture);
+};
+
+// ───────────────────────── Interface pública (escolhe o backend)
+
+export const getCapture = async (id: string): Promise<Capture | null> => {
+  if (!isCaptureId(id)) return null;
+  if (hasDb()) return pgGet(id);
+  return diskAllowed() ? diskGet(id) : null;
+};
+
+export const saveCapture = async (c: Capture): Promise<Capture> => {
+  assertWritable("Armazenamento de capturas");
+  const next = { ...c, updatedAt: new Date().toISOString() };
+  return hasDb() ? pgSave(next) : diskSave(next);
+};
+
+export const listCaptures = async (filter?: Filter): Promise<Capture[]> => {
+  if (hasDb()) return pgList(filter);
+  return diskAllowed() ? diskList(filter) : [];
+};
+
+export const findByProviderScene = async (providerSceneId: string) => {
+  if (hasDb()) {
+    const r = await (await db()).query("select data from captures where provider_scene_id = $1 limit 1", [
+      providerSceneId,
+    ]);
+    return r.rowCount ? (r.rows[0].data as Capture) : null;
+  }
+  return (await listCaptures()).find((c) => c.providerSceneId === providerSceneId) ?? null;
+};
 
 /** Captura pronta mais recente de cada versão do imóvel (usada pelo tour público). */
 export const readyModels = async (tenantId: string, propertyId: string) => {

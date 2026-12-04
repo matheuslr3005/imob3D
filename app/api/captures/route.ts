@@ -1,3 +1,4 @@
+import { assertWritable, storageDownResponse, withStorage } from "@/lib/db";
 import { activeProvider } from "@/lib/pipeline";
 import { checkAdmin } from "@/lib/pipeline/auth";
 import { listCaptures, newCaptureId, saveCapture } from "@/lib/pipeline/store";
@@ -8,7 +9,7 @@ import {
   type CaptureQuality,
   type CaptureVariant,
 } from "@/lib/pipeline/types";
-import { getProperty } from "@/lib/properties";
+import { getOne } from "@/lib/property-store";
 
 const MAX_BYTES = 5 * 1024 ** 3; // limite do provedor
 const OK_TYPES = /^(video\/[\w.+-]+|application\/zip|application\/x-zip-compressed)$/;
@@ -17,16 +18,22 @@ export async function GET(req: Request) {
   const denied = checkAdmin(req);
   if (denied) return denied;
   const u = new URL(req.url);
-  const list = await listCaptures({
-    tenantId: u.searchParams.get("tenantId") ?? undefined,
-    propertyId: u.searchParams.get("propertyId") ?? undefined,
+  return withStorage(async () => {
+    const list = await listCaptures({
+      tenantId: u.searchParams.get("tenantId") ?? undefined,
+      propertyId: u.searchParams.get("propertyId") ?? undefined,
+    });
+    return Response.json({ captures: list });
   });
-  return Response.json({ captures: list });
 }
 
 export async function POST(req: Request) {
   const denied = checkAdmin(req);
   if (denied) return denied;
+  return withStorage(() => createCapture(req));
+}
+
+async function createCapture(req: Request): Promise<Response> {
 
   const b = await req.json().catch(() => null);
   const tenantId = typeof b?.tenantId === "string" ? b.tenantId : "";
@@ -39,7 +46,7 @@ export async function POST(req: Request) {
   const size = Number(b?.size);
   const filename = typeof b?.filename === "string" ? b.filename.slice(0, 200) : "";
 
-  const property = getProperty(tenantId, propertyId);
+  const property = await getOne(tenantId, propertyId);
   if (!property) return Response.json({ error: "imóvel não encontrado" }, { status: 404 });
   if (!variant) return Response.json({ error: "variant deve ser furnished ou empty" }, { status: 400 });
   if (typeof quality !== "string" || !Object.hasOwn(QUALITY_CAP, quality))
@@ -55,6 +62,9 @@ export async function POST(req: Request) {
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 503 });
   }
+
+  // antes de gastar o provedor: sem onde gravar a captura, recusar (lança StorageNotConfigured → 503)
+  assertWritable("Armazenamento de capturas");
 
   const id = newCaptureId();
   try {
@@ -84,6 +94,7 @@ export async function POST(req: Request) {
     await saveCapture(capture);
     return Response.json({ capture, upload }, { status: 201 });
   } catch (e) {
+    if (storageDownResponse(e)) throw e;
     console.error("[pipeline] create falhou", e);
     return Response.json({ error: "o provedor recusou a criação da captura" }, { status: 502 });
   }

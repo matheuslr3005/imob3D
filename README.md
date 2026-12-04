@@ -40,12 +40,12 @@ cadastra e atualiza imóveis e 3D é o operador (a assinatura mensal cobre esse 
 - **Telas do operador** (só no domínio da plataforma; nos domínios dos clientes dão 404): `/admin` (lista
   de clientes), `/<cliente>/painel` (criar, editar preço e dados, publicar/despublicar, excluir imóveis),
   `/<cliente>/admin` (capturas 3D) e `/<cliente>/admin/calibrar/<id>`. Tudo pede a `ADMIN_KEY`.
-- **Dados**: `lib/property-store.ts` (um arquivo por cliente em `.data/properties/`, partindo do seed de
-  `lib/properties.ts`) e API em `/api/properties`. Só os campos de `lib/property-input.ts` são
+- **Dados**: `lib/property-store.ts` (Postgres; ver "Banco de dados") e API em `/api/properties`. Na
+  primeira leitura de um cliente o banco recebe os imóveis de demonstração de `lib/properties.ts`. Só os campos de `lib/property-input.ts` são
   editáveis; `id` e `tenantId` nunca vêm do cliente.
 - **Para colocar um domínio no ar** (ainda não feito): adicionar o domínio ao projeto na hospedagem
   (Vercel), apontar o DNS no registrador e incluir o domínio em `domains`.
-- **Limites do protótipo**: disco local (não serve na Vercel; trocar por banco); sem upload de fotos
+- **Limites do protótipo**: sem upload de fotos
   (placeholders coloridos); a página de um imóvel inexistente responde 200 com a tela "não encontrado";
   o perfil do corretor (nome, bio, cores) só se edita em `lib/tenants.ts`; cobrança da assinatura não existe.
 - **Testar um domínio em desenvolvimento**: `allowedDevOrigins` (em `next.config.ts`) já libera os
@@ -84,6 +84,7 @@ painel (/<imobiliaria>/admin)
 
 | Variável | Para quê |
 | --- | --- |
+| `DATABASE_URL` | Postgres (qualquer provedor). Também lê `DATABASE_URL_POOLED` (preferida, use a *pooled* em produção) e `POSTGRES_URL`. |
 | `ADMIN_KEY` | Protege as rotas do painel (header `x-admin-key`). **Obrigatória em produção.** |
 | `SPLAT3D_API_KEY` | Chave do provedor real (escopos `read:scenes` e `write:scenes`). |
 | `PIPELINE_PROVIDER` | `splat3d` ou `mock`. |
@@ -91,6 +92,22 @@ painel (/<imobiliaria>/admin)
 | `PUBLIC_BASE_URL` | URL pública https do site (ex.: `https://app.exemplo.com`); habilita o webhook. |
 | `SPLAT3D_WEBHOOK_SECRET` | Segredo para assinar/validar o webhook do Splat3D. |
 | `SPLAT3D_API_URL` | Só para testes: aponta o adaptador para um servidor falso. |
+
+### Banco de dados
+
+`lib/db.ts` (pacote `pg`) cria as tabelas sozinho na primeira conexão (`properties`, `tenant_seeded`,
+`captures`; idempotente, com `pg_advisory_lock`). Os registros guardam o objeto inteiro em `jsonb`, com
+colunas só para o que se consulta (cliente, imóvel, status, id da cena do provedor).
+
+- **Com `DATABASE_URL`**: imóveis e metadados das capturas vão para o Postgres.
+- **Sem ele, em desenvolvimento**: cai nos arquivos de `.data/` (como antes).
+- **Sem ele, em produção**: leituras mostram só a demonstração e qualquer escrita responde **503**
+  (`StorageNotConfigured`). É de propósito: o disco da hospedagem é efêmero e perderia os dados em silêncio.
+- Testado contra Postgres 16 local: CRUD, seed idempotente sob 8 leituras simultâneas, rascunho oculto
+  da vitrine, isolamento entre clientes, capturas (upsert, filtro, busca por id do provedor) e o guard de
+  produção; depois, API + páginas públicas com `next start`. **Não testado** num Postgres gerenciado.
+- **Os arquivos dos modelos 3D (`.ply`/`.spz`) continuam em disco**: falta o Vercel Blob. Sem isso,
+  o pipeline de capturas ainda não funciona em produção.
 
 ### O que foi testado e o que não
 
@@ -102,9 +119,7 @@ painel (/<imobiliaria>/admin)
   resposta com `scene_id` e `upload_url`), consultar (`GET`, status `uploading`) e apagar. **Ainda não
   rodaram** o upload do arquivo, `/process`, o polling até `complete`, o download e o webhook.
   O upload vai do navegador direto para o bucket pré-assinado (Cloudflare R2), o que exige CORS liberado.
-- Armazenamento em **disco local** (`.data/`): serve para desenvolvimento. Na Vercel o disco é
-  efêmero e somente leitura; **sem trocar isso o pipeline não funciona em produção**. Trocar
-  `lib/pipeline/store.ts` por banco (metadados) + Vercel Blob/S3 (arquivos). A interface é pequena.
+- Arquivos de modelo em **disco local** (`.data/files/`): só desenvolvimento (ver "Banco de dados").
 - O status do provedor `mock` só avança quando alguém consulta (painel com polling).
 - Splat não tem parede sólida: a câmera é contida na caixa do modelo, mas atravessa móveis e paredes
   internas. Colisão real pede uma planta/malha derivada do modelo. Também aparecem "manchas"
@@ -117,7 +132,7 @@ painel (/<imobiliaria>/admin)
 ## Próximos passos
 
 1. Rodar uma captura real no Splat3D e ajustar o adaptador.
-2. Vercel Blob + banco (Postgres) no lugar do disco local.
+2. Vercel Blob (privado) para os arquivos dos modelos; provisionar o Postgres real (Neon pela Vercel).
 3. Login por imobiliária; domínio próprio / subdomínio (`proxy.ts` mapeando host → tenant).
 4. iPhone: AR via Quick Look (exporta `.usdz`), pois o Safari não tem WebXR.
 5. Leads (formulário, WhatsApp, agenda de visitas).
