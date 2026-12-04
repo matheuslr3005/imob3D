@@ -15,7 +15,7 @@ export type CaptureStatus =
   | "ready"
   | "failed";
 
-export type ModelFormat = "spz" | "ply" | "sog";
+export type ModelFormat = "spz" | "ply" | "sog" | "splat";
 
 /**
  * Ajuste do modelo dentro do tour. Splats vindos de vídeo não têm escala real nem

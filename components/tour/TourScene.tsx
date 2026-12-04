@@ -110,6 +110,7 @@ function World({ style, furnished, gyroOn, api, startRoomId, onRoom, mode, model
 const FILE_TYPES = {
   spz: SplatFileType.SPZ,
   ply: SplatFileType.PLY,
+  splat: SplatFileType.SPLAT,
   sog: SplatFileType.PCSOGSZIP,
 } as const;
 
