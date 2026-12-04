@@ -13,7 +13,6 @@ import {
   buildColliders,
   hits,
   items,
-  resolveColor,
   roomAt,
   rooms,
   slabs,
@@ -43,7 +42,6 @@ export class TourApi {
 type SceneProps = {
   store: XRStore;
   style: TourStyle;
-  furnished: boolean;
   gyroOn: boolean;
   api: TourApi;
   startRoomId: string;
@@ -71,7 +69,7 @@ export default function TourScene({ store, ...props }: SceneProps) {
   );
 }
 
-function World({ style, furnished, gyroOn, api, startRoomId, onRoom, mode, model, onModelStatus, calibration }: Omit<SceneProps, "store">) {
+function World({ style, gyroOn, api, startRoomId, onRoom, mode, model, onModelStatus, calibration }: Omit<SceneProps, "store">) {
   const xrMode = useXR((s) => s.mode); // "immersive-ar" | "immersive-vr" | null
   const inAR = xrMode === "immersive-ar";
   const real = mode === "real" && !!model;
@@ -92,14 +90,13 @@ function World({ style, furnished, gyroOn, api, startRoomId, onRoom, mode, model
         </>
       ) : (
         <group position={inAR ? [-start.spawn.x, 0, -start.spawn.z] : [0, 0, 0]}>
-          <House style={style} furnished={furnished} inAR={inAR} />
+          <House style={style} inAR={inAR} />
         </group>
       )}
 
       {!inAR && (
         <Player
           api={api}
-          furnished={furnished}
           gyroOn={gyroOn}
           start={start}
           onRoom={onRoom}
@@ -225,7 +222,7 @@ function CalibrationAids() {
 
 // ───────────────────────── Casa
 
-function House({ style, furnished, inAR }: { style: TourStyle; furnished: boolean; inAR: boolean }) {
+function House({ style, inAR }: { style: TourStyle; inAR: boolean }) {
   return (
     <group>
       {rooms.map((r) => {
@@ -267,7 +264,7 @@ function House({ style, furnished, inAR }: { style: TourStyle; furnished: boolea
       )}
 
       {items.map((it) => (
-        <Furniture key={it.id} item={it} style={style} furnished={furnished} />
+        <Fixture key={it.id} item={it} />
       ))}
 
       {rooms.map((r) => (
@@ -284,38 +281,22 @@ function House({ style, furnished, inAR }: { style: TourStyle; furnished: boolea
   );
 }
 
-/** Móvel com animação de "aparecer/sumir" ao alternar mobiliado/vazio. */
-function Furniture({ item, style, furnished }: { item: Item; style: TourStyle; furnished: boolean }) {
-  const group = useRef<THREE.Group>(null);
-  const target = item.fixed || furnished ? 1 : 0;
-  const scale = useRef(target);
-
-  useFrame((_, dt) => {
-    const g = group.current;
-    if (!g) return;
-    scale.current += (target - scale.current) * Math.min(1, dt * 9);
-    if (Math.abs(target - scale.current) < 0.002) scale.current = target;
-    g.visible = scale.current > 0.01;
-    g.scale.set(1, Math.max(scale.current, 0.001), 1);
-  });
-
-  const y0 = item.y0 ?? 0;
-  const color = resolveColor(item.color, style);
+/** Peça fixa do imóvel (bancada, louças). */
+function Fixture({ item }: { item: Item }) {
+  const color = item.color;
   return (
-    <group ref={group} position={[item.x, y0, item.z]} visible={target === 1}>
-      <mesh position={[0, item.h / 2, 0]}>
-        {item.shape === "cyl" ? (
-          <cylinderGeometry args={[item.w / 2, item.w / 2, item.h, 20]} />
-        ) : (
-          <boxGeometry args={[item.w, item.h, item.d]} />
-        )}
-        {item.glass ? (
-          <meshStandardMaterial color={color} transparent opacity={0.25} roughness={0.05} />
-        ) : (
-          <meshStandardMaterial color={color} roughness={0.8} />
-        )}
-      </mesh>
-    </group>
+    <mesh position={[item.x, (item.y0 ?? 0) + item.h / 2, item.z]}>
+      {item.shape === "cyl" ? (
+        <cylinderGeometry args={[item.w / 2, item.w / 2, item.h, 20]} />
+      ) : (
+        <boxGeometry args={[item.w, item.h, item.d]} />
+      )}
+      {item.glass ? (
+        <meshStandardMaterial color={color} transparent opacity={0.25} roughness={0.05} />
+      ) : (
+        <meshStandardMaterial color={color} roughness={0.8} />
+      )}
+    </mesh>
   );
 }
 
@@ -336,14 +317,12 @@ const deviceQuat = (out: THREE.Quaternion, alpha: number, beta: number, gamma: n
 
 function Player({
   api,
-  furnished,
   gyroOn,
   start,
   onRoom,
   free,
 }: {
   api: TourApi;
-  furnished: boolean;
   gyroOn: boolean;
   start: (typeof rooms)[number];
   onRoom: (id: string) => void;
@@ -351,7 +330,7 @@ function Player({
   free: boolean;
 }) {
   const { camera, gl } = useThree();
-  const colliders = useMemo(() => buildColliders(furnished), [furnished]);
+  const colliders = useMemo(() => buildColliders(), []);
   const collidersRef = useRef(colliders);
   useEffect(() => {
     collidersRef.current = free ? [] : colliders;

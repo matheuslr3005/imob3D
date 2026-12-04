@@ -7,8 +7,6 @@
  *
  * Unidades em metros. x → direita, z → "para baixo" na planta, y → altura.
  */
-import type { TourStyle } from "./properties";
-
 export const WALL_H = 2.7;
 export const EYE_H = 1.6;
 export const PLAYER_R = 0.22;
@@ -110,76 +108,34 @@ export type Item = {
   d: number;
   h: number;
   y0?: number;
-  color: string; // "accent" é substituído pela cor do estilo do imóvel
+  color: string;
   shape?: "box" | "cyl";
-  /** true = faz parte do imóvel (bancada, louças): aparece também no modo vazio */
-  fixed?: boolean;
   /** bloqueia a caminhada */
   solid?: boolean;
   glass?: boolean;
 };
 
-const WOOD = "#9b7650";
 const WHITE = "#f3f3f1";
-const GREY = "#8c9096";
-const DARK = "#2b2d31";
-const LINEN = "#e6dfd2";
 
 export const items: Item[] = [
-  // ── Sala
-  { id: "rug", x: 2.3, z: 3.4, w: 3, d: 2.8, h: 0.02, color: "#d9d0c0" },
-  { id: "sofa-base", x: 3.2, z: 3.4, w: 0.95, d: 2.4, h: 0.45, color: "accent", solid: true },
-  { id: "sofa-back", x: 3.62, z: 3.4, w: 0.22, d: 2.4, h: 0.9, color: "accent", solid: true },
-  { id: "coffee", x: 1.9, z: 3.4, w: 0.7, d: 1.1, h: 0.4, color: WOOD, solid: true },
-  { id: "tv-unit", x: 0.35, z: 3.4, w: 0.45, d: 2, h: 0.5, color: WOOD, solid: true },
-  { id: "tv", x: 0.1, z: 3.4, w: 0.05, d: 1.2, h: 0.7, y0: 1.0, color: DARK },
-  { id: "plant-1", x: 6.5, z: 0.5, w: 0.4, d: 0.4, h: 1.2, color: "#3d7a4a", shape: "cyl" },
-  { id: "plant-pot", x: 6.5, z: 0.5, w: 0.45, d: 0.45, h: 0.3, color: "#c26a4a", shape: "cyl" },
-  { id: "dining", x: 5.0, z: 1.8, w: 0.95, d: 1.7, h: 0.75, color: WOOD, solid: true },
-  { id: "chair-a", x: 4.25, z: 1.35, w: 0.42, d: 0.42, h: 0.9, color: DARK },
-  { id: "chair-b", x: 4.25, z: 2.25, w: 0.42, d: 0.42, h: 0.9, color: DARK },
-  { id: "chair-c", x: 5.75, z: 1.35, w: 0.42, d: 0.42, h: 0.9, color: DARK },
-  { id: "chair-d", x: 5.75, z: 2.25, w: 0.42, d: 0.42, h: 0.9, color: DARK },
-  { id: "shelf", x: 2.2, z: 0.3, w: 1.8, d: 0.35, h: 1.9, color: WOOD, solid: true },
+  // Só o que faz parte do imóvel (bancada, louças). Móveis soltos ficam de fora de propósito.
+  // ── Cozinha
+  { id: "counter", x: 3.2, z: 7.68, w: 5, d: 0.6, h: 0.9, color: WHITE, solid: true },
+  { id: "counter-top", x: 3.2, z: 7.68, w: 5, d: 0.62, h: 0.04, y0: 0.9, color: "#5c5f66" },
+  { id: "upper", x: 3.2, z: 7.82, w: 5, d: 0.35, h: 0.75, y0: 1.5, color: WHITE },
 
-  // ── Cozinha (bancada e geladeira ficam no imóvel vazio)
-  { id: "counter", x: 3.2, z: 7.68, w: 5, d: 0.6, h: 0.9, color: WHITE, fixed: true, solid: true },
-  { id: "counter-top", x: 3.2, z: 7.68, w: 5, d: 0.62, h: 0.04, y0: 0.9, color: "#5c5f66", fixed: true },
-  { id: "upper", x: 3.2, z: 7.82, w: 5, d: 0.35, h: 0.75, y0: 1.5, color: WHITE, fixed: true },
-  { id: "fridge", x: 0.5, z: 7.55, w: 0.75, d: 0.75, h: 1.9, color: GREY, solid: true },
-  { id: "island", x: 3.4, z: 6.0, w: 2.2, d: 0.8, h: 0.95, color: WOOD, solid: true },
-  { id: "stool-a", x: 2.9, z: 5.35, w: 0.35, d: 0.35, h: 0.65, color: DARK, shape: "cyl" },
-  { id: "stool-b", x: 3.9, z: 5.35, w: 0.35, d: 0.35, h: 0.65, color: DARK, shape: "cyl" },
-
-  // ── Suíte
-  { id: "bed-1", x: 8.5, z: 2.95, w: 1.6, d: 2.0, h: 0.5, color: WHITE, solid: true },
-  { id: "bed-1-throw", x: 8.5, z: 3.2, w: 1.62, d: 1.0, h: 0.53, color: "accent" },
-  { id: "bed-1-head", x: 8.5, z: 3.92, w: 1.9, d: 0.1, h: 1.1, color: "accent" },
-  { id: "night-1a", x: 7.5, z: 3.7, w: 0.42, d: 0.4, h: 0.5, color: WOOD, solid: true },
-  { id: "night-1b", x: 9.5, z: 3.7, w: 0.42, d: 0.4, h: 0.5, color: WOOD, solid: true },
-  { id: "wardrobe-1", x: 7.35, z: 0.75, w: 0.6, d: 1.2, h: 2.3, color: LINEN, solid: true },
-
-  // ── Banheiro (louças ficam no imóvel vazio)
-  { id: "toilet", x: 8.2, z: 4.4, w: 0.4, d: 0.65, h: 0.4, color: WHITE, fixed: true, solid: true },
-  { id: "vanity", x: 9.65, z: 4.8, w: 0.5, d: 0.9, h: 0.85, color: WHITE, fixed: true, solid: true },
-  { id: "shower-tray", x: 9.0, z: 5.5, w: 1.0, d: 0.95, h: 0.05, color: "#b8c0c8", fixed: true },
-  { id: "shower-glass", x: 8.48, z: 5.5, w: 0.03, d: 0.95, h: 2.0, color: "#a9d4e8", fixed: true, glass: true },
-
-  // ── Quarto 2
-  { id: "bed-2", x: 8.8, z: 6.95, w: 1.4, d: 1.9, h: 0.48, color: WHITE, solid: true },
-  { id: "bed-2-throw", x: 8.8, z: 7.25, w: 1.42, d: 0.9, h: 0.51, color: "accent" },
-  { id: "bed-2-head", x: 8.8, z: 6.05, w: 1.7, d: 0.1, h: 1.0, color: "accent" },
-  { id: "desk", x: 7.95, z: 7.72, w: 1.2, d: 0.55, h: 0.75, color: WOOD, solid: true },
-  { id: "night-2", x: 9.75, z: 6.3, w: 0.4, d: 0.4, h: 0.5, color: WOOD, solid: true },
+  // ── Banheiro
+  { id: "toilet", x: 8.2, z: 4.4, w: 0.4, d: 0.65, h: 0.4, color: WHITE, solid: true },
+  { id: "vanity", x: 9.65, z: 4.8, w: 0.5, d: 0.9, h: 0.85, color: WHITE, solid: true },
+  { id: "shower-tray", x: 9.0, z: 5.5, w: 1.0, d: 0.95, h: 0.05, color: "#b8c0c8" },
+  { id: "shower-glass", x: 8.48, z: 5.5, w: 0.03, d: 0.95, h: 2.0, color: "#a9d4e8", glass: true },
 ];
-
-export const resolveColor = (c: string, style: TourStyle) => (c === "accent" ? style.accent : c);
 
 // ───────────────────────── Colisão
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number };
 
-export const buildColliders = (furnished: boolean): Rect[] => {
+export const buildColliders = (): Rect[] => {
   const rects: Rect[] = [];
   for (const s of slabs) {
     if (s.kind === "glass") continue;
@@ -189,7 +145,6 @@ export const buildColliders = (furnished: boolean): Rect[] => {
   }
   for (const it of items) {
     if (!it.solid) continue;
-    if (!furnished && !it.fixed) continue;
     rects.push({ x0: it.x - it.w / 2, x1: it.x + it.w / 2, z0: it.z - it.d / 2, z1: it.z + it.d / 2 });
   }
   return rects;

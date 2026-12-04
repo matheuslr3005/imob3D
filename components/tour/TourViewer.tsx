@@ -46,7 +46,13 @@ export default function TourViewer({
 }: Props) {
   const [api] = useState(() => new TourApi());
   const store = useMemo(
-    () => createXRStore({ emulate: false, controller: false, hand: false, offerSession: false }),
+    () =>
+      createXRStore({
+        emulate: false,
+        controller: false,
+        hand: false,
+        offerSession: false,
+      }),
     [],
   );
 
@@ -59,8 +65,12 @@ export default function TourViewer({
   const [arMsg, setArMsg] = useState<string | null>(null);
 
   const hasModels = !!(models?.furnished || models?.empty);
-  const [mode, setMode] = useState<"real" | "maquete">(hasModels ? "real" : "maquete");
-  const [modelStatus, setModelStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [mode, setMode] = useState<"real" | "maquete">(
+    hasModels ? "real" : "maquete",
+  );
+  const [modelStatus, setModelStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
   const wanted: CaptureVariant = furnished ? "furnished" : "empty";
   const model = models?.[wanted] ?? models?.furnished ?? models?.empty;
   const real = mode === "real" && !!model;
@@ -119,7 +129,6 @@ export default function TourViewer({
       <TourScene
         store={store}
         style={style}
-        furnished={furnished}
         gyroOn={gyroOn}
         api={api}
         startRoomId="sala"
@@ -132,7 +141,9 @@ export default function TourViewer({
 
       {real && modelStatus === "loading" && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <div className="rounded-full bg-black/60 px-4 py-2 text-sm text-white">Carregando o imóvel…</div>
+          <div className="rounded-full bg-black/60 px-4 py-2 text-sm text-white">
+            Carregando o imóvel…
+          </div>
         </div>
       )}
       {real && modelStatus === "error" && (
@@ -155,7 +166,9 @@ export default function TourViewer({
           >
             {embed ? "⤢ Tela cheia" : "← Voltar ao imóvel"}
           </Link>
-          <span className="truncate text-xs font-medium text-white/90">{title}</span>
+          <span className="truncate text-xs font-medium text-white/90">
+            {title}
+          </span>
         </div>
         <div className="pointer-events-auto flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
           {hasModels && (
@@ -178,19 +191,20 @@ export default function TourViewer({
               ))}
             </div>
           )}
-          {!real && rooms.map((r) => (
-            <button
-              key={r.id}
-              onClick={() => goTo(r.id)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur transition ${
-                room === r.id
-                  ? "bg-brand text-brand-ink shadow"
-                  : "bg-black/45 text-white hover:bg-black/60"
-              }`}
-            >
-              {r.name}
-            </button>
-          ))}
+          {!real &&
+            rooms.map((r) => (
+              <button
+                key={r.id}
+                onClick={() => goTo(r.id)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur transition ${
+                  room === r.id
+                    ? "bg-brand text-brand-ink shadow"
+                    : "bg-black/45 text-white hover:bg-black/60"
+                }`}
+              >
+                {r.name}
+              </button>
+            ))}
         </div>
       </div>
 
@@ -209,7 +223,9 @@ export default function TourViewer({
       {/* Baixo direito: ações */}
       <div className="absolute right-3 bottom-4 flex flex-col items-end gap-2">
         {arMsg && (
-          <div className="max-w-56 rounded-lg bg-black/70 px-3 py-2 text-xs text-white">{arMsg}</div>
+          <div className="max-w-56 rounded-lg bg-black/70 px-3 py-2 text-xs text-white">
+            {arMsg}
+          </div>
         )}
         {real ? null : arSupported ? (
           <button
@@ -220,7 +236,11 @@ export default function TourViewer({
           </button>
         ) : (
           <button
-            onClick={() => setArMsg("AR em tamanho real funciona em Android (Chrome) e headsets. No iPhone, use o modo giroscópio.")}
+            onClick={() =>
+              setArMsg(
+                "AR em tamanho real funciona em Android (Chrome) e headsets. No iPhone, use o modo giroscópio.",
+              )
+            }
             className="rounded-full bg-black/45 px-3 py-2 text-xs font-semibold text-white/90 backdrop-blur"
           >
             ◎ AR indisponível aqui
@@ -230,7 +250,9 @@ export default function TourViewer({
           <button
             onClick={toggleGyro}
             className={`rounded-full px-4 py-2.5 text-sm font-semibold shadow-lg ${
-              gyroOn ? "bg-white text-black" : "bg-black/55 text-white backdrop-blur"
+              gyroOn
+                ? "bg-white text-black"
+                : "bg-black/55 text-white backdrop-blur"
             }`}
           >
             {gyroOn ? "Giroscópio: ligado" : "Usar giroscópio"}
@@ -238,25 +260,30 @@ export default function TourViewer({
         )}
         {missingVariant && !calibration && (
           <div className="max-w-56 rounded-lg bg-black/70 px-3 py-2 text-xs text-white">
-            Ainda não há captura {furnished ? "mobiliada" : "vazia"} deste imóvel.
+            Ainda não há captura {furnished ? "mobiliada" : "vazia"} deste
+            imóvel.
           </div>
         )}
-        <div className="flex overflow-hidden rounded-full bg-black/55 p-1 backdrop-blur">
-          {[
-            { v: true, l: "Mobiliado" },
-            { v: false, l: "Vazio" },
-          ].map((o) => (
-            <button
-              key={o.l}
-              onClick={() => setFurnished(o.v)}
-              className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                furnished === o.v ? "bg-brand text-brand-ink" : "text-white/85"
-              }`}
-            >
-              {o.l}
-            </button>
-          ))}
-        </div>
+        {real && hasModels && !calibration && (
+          <div className="flex overflow-hidden rounded-full bg-black/55 p-1 backdrop-blur">
+            {[
+              { v: true, l: "Mobiliado" },
+              { v: false, l: "Vazio" },
+            ].map((o) => (
+              <button
+                key={o.l}
+                onClick={() => setFurnished(o.v)}
+                className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                  furnished === o.v
+                    ? "bg-brand text-brand-ink"
+                    : "text-white/85"
+                }`}
+              >
+                {o.l}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -304,7 +331,9 @@ function Joystick({ onMove }: { onMove: (x: number, z: number) => void }) {
     >
       <div
         className="absolute top-1/2 left-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/85 shadow"
-        style={{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }}
+        style={{
+          transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))`,
+        }}
       />
     </div>
   );

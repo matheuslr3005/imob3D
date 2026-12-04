@@ -22,10 +22,10 @@ npm run dev   # http://localhost:3000
   do Google Fonts, cantos, contato). O layout injeta isso como variáveis CSS.
 - **Imóveis**: `lib/properties.ts` (fotos, preço, estilo do tour).
 - **Tour**: `components/tour/` (three.js + WebXR). Andar com joystick/WASD, arrastar para olhar,
-  giroscópio no celular, alternar mobiliado/vazio, e AR em tamanho real onde o navegador suporta
+  giroscópio no celular, alternar mobiliado/vazio (só no modo fotorrealista, onde são duas capturas), e AR em tamanho real onde o navegador suporta
   (Android/Chrome e headsets).
-- A planta do tour está escrita à mão em `lib/tour-layout.ts`. É um stand-in para o modelo gerado
-  a partir das fotos/vídeo.
+- A planta do tour está escrita à mão em `lib/tour-layout.ts`: só paredes, pisos, bancada e louças,
+  sem móveis soltos. É um stand-in para o modelo gerado a partir das fotos/vídeo.
 
 ## Pipeline foto/vídeo → 3D
 
