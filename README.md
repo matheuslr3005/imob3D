@@ -15,6 +15,8 @@ npm run dev   # http://localhost:3000
 - `/<imobiliaria>/imovel/<id>` — página do imóvel com tour embutido
 - `/<imobiliaria>/imovel/<id>/tour` — tela cheia (o link/QR code que o cliente abre no celular)
 - `/<imobiliaria>/admin` — envio de vídeo/fotos e acompanhamento do processamento 3D
+- `/rafaela` — **landing de corretor** (demonstração); `/<tenant>/painel` — painel para cadastrar e editar imóveis
+  (funciona para imobiliárias e corretores)
 
 ## Como funciona
 
@@ -26,6 +28,22 @@ npm run dev   # http://localhost:3000
   (Android/Chrome e headsets).
 - A planta do tour está escrita à mão em `lib/tour-layout.ts`: só paredes, pisos, bancada e louças,
   sem móveis soltos. É um stand-in para o modelo gerado a partir das fotos/vídeo.
+
+## Corretor autônomo (protótipo)
+
+Um corretor é um tenant com `kind: "corretor"` e um bloco `broker` (nome, bio, regiões, foto) em
+`lib/tenants.ts`. A landing pessoal está em `components/BrokerHome.tsx`; o resto (imóveis, tour, 3D) é igual.
+
+- **Painel** (`/<tenant>/painel`): criar, editar (preço, título, área, quartos, descrição…), publicar/despublicar
+  e excluir imóveis; mostra se já existe 3D mobiliado/vazio e leva ao envio de vídeo. O que se salva aparece
+  na hora no site público.
+- **Dados**: `lib/property-store.ts` (um arquivo por tenant em `.data/properties/`, partindo do seed de
+  `lib/properties.ts`) e API em `/api/properties` (protegida por `ADMIN_KEY`). Só os campos de
+  `lib/property-input.ts` são editáveis; `id` e `tenantId` nunca vêm do cliente.
+- **Limites do protótipo**: disco local (como o das capturas, não serve na Vercel; trocar por banco);
+  sem login por usuário (mesma chave de admin); sem upload de fotos (placeholders coloridos); a página de um
+  imóvel inexistente responde 200 com a tela "não encontrado" (a resposta já começou a ser transmitida);
+  o corretor ainda não edita o próprio perfil (nome, bio, cores) pelo painel, só em `lib/tenants.ts`.
 
 ## Pipeline foto/vídeo → 3D
 

@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { TourFallback, TourLoader } from "@/components/tour/TourLoader";
-import { getProperty, properties } from "@/lib/properties";
+import { connection } from "next/server";
+import { properties } from "@/lib/properties";
+import { getPublished } from "@/lib/property-store";
 
 export const generateStaticParams = () =>
   properties.map((p) => ({ tenant: p.tenantId, id: p.id }));
@@ -19,7 +21,8 @@ export default function TourPage(props: PageProps<"/[tenant]/imovel/[id]/tour">)
 
 async function TourBody({ params }: PageProps<"/[tenant]/imovel/[id]/tour">) {
   const { tenant, id } = await params;
-  const p = getProperty(tenant, id);
+  await connection();
+  const p = await getPublished(tenant, id);
   if (!p) notFound();
   return (
     <TourLoader

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { tenantList } from "@/lib/tenants";
 
+const agencies = tenantList.filter((t) => t.kind !== "corretor");
+const brokers = tenantList.filter((t) => t.kind === "corretor");
+
 const steps = [
   ["1. Suba fotos e vídeo", "A imobiliária envia as fotos e um vídeo do imóvel pelo painel."],
   ["2. Geramos o modelo 3D", "O processamento reconstrói o espaço e cria as versões mobiliada e vazia."],
@@ -22,7 +25,7 @@ export default function Platform() {
       <h2 className="mt-14 text-2xl">Sites de demonstração</h2>
       <p className="mt-1 text-muted">Mesma plataforma, três marcas diferentes.</p>
       <div className="mt-6 grid gap-5 md:grid-cols-3">
-        {tenantList.map((t) => (
+        {agencies.map((t) => (
           <Link
             key={t.id}
             href={`/${t.id}`}
@@ -48,6 +51,45 @@ export default function Platform() {
           </Link>
         ))}
       </div>
+
+      <h2 className="mt-14 text-2xl">Páginas de corretores</h2>
+      <p className="mt-1 text-muted">
+        A mesma plataforma para o corretor autônomo: uma landing pessoal e um painel para cadastrar e editar os próprios imóveis.
+      </p>
+      <div className="mt-6 grid gap-5 md:grid-cols-3">
+        {brokers.map((t) => (
+          <Link
+            key={t.id}
+            href={`/${t.id}`}
+            className="group overflow-hidden ring-1 ring-black/10 transition hover:-translate-y-0.5 hover:shadow-lg"
+            style={{ borderRadius: t.theme.radius, background: t.theme.surface, color: t.theme.ink }}
+          >
+            <div className="p-6" style={{ background: t.theme.brand, color: t.theme.brandInk }}>
+              <div
+                className="grid h-10 w-10 place-items-center text-lg font-bold"
+                style={{ background: t.theme.accent, color: "#000", borderRadius: t.theme.radius }}
+              >
+                {t.logoMark}
+              </div>
+              <p className="mt-4 text-xl font-semibold">{t.name}</p>
+              <p className="text-sm opacity-80">{t.tagline}</p>
+            </div>
+            <div className="flex items-center justify-between px-6 py-4 text-sm font-medium">
+              <span>
+                {t.theme.headingFont} / {t.theme.bodyFont}
+              </span>
+              <span className="transition group-hover:translate-x-1">Abrir →</span>
+            </div>
+          </Link>
+        ))}
+      </div>
+      <p className="mt-4 text-sm text-muted">
+        O painel de cada um fica em <code>/&lt;nome&gt;/painel</code> (por exemplo,{" "}
+        <Link href="/rafaela/painel" className="underline">
+          /rafaela/painel
+        </Link>
+        ).
+      </p>
 
       <h2 className="mt-14 text-2xl">Como funciona</h2>
       <div className="mt-6 grid gap-5 md:grid-cols-3">

@@ -50,6 +50,11 @@ export default async function TenantLayout({ children, params }: LayoutProps<"/[
             <Link href={`/${tenant.id}#imoveis`} className="hover:text-brand">
               Imóveis
             </Link>
+            {tenant.kind === "corretor" && (
+              <Link href={`/${tenant.id}#sobre`} className="hover:text-brand">
+                Sobre
+              </Link>
+            )}
             <a
               href={`https://wa.me/${tenant.contact.whatsapp}`}
               className="rounded-(--radius) bg-brand px-4 py-2 font-semibold text-brand-ink"

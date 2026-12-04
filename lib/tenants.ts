@@ -2,8 +2,22 @@
  * Cada imobiliária (tenant) é só um objeto de configuração.
  * Para criar um site novo: adicione uma entrada aqui (no futuro, vem do banco / painel admin).
  */
+export type Broker = {
+  /** nome completo, como aparece na landing */
+  fullName: string;
+  role: string;
+  bio: string;
+  /** Sem foto enviada, a landing desenha um avatar com as iniciais. */
+  photoUrl?: string;
+  regions: string[];
+  specialties: string[];
+};
+
 export type Tenant = {
   id: string;
+  /** "corretor" = landing pessoal de um corretor autônomo; padrão = site de imobiliária */
+  kind?: "imobiliaria" | "corretor";
+  broker?: Broker;
   name: string;
   tagline: string;
   /** Texto curto do hero */
@@ -122,8 +136,47 @@ export const tenants: Record<string, Tenant> = {
       creci: "CRECI 00003-J",
     },
   },
+  rafaela: {
+    id: "rafaela",
+    kind: "corretor",
+    name: "Rafaela Duarte",
+    tagline: "Corretora de imóveis em Florianópolis",
+    heroTitle: "Conheça o apartamento antes de sair de casa.",
+    heroSubtitle:
+      "Eu gravo cada imóvel e você anda por ele no celular, mobiliado ou vazio. Só visita pessoalmente o que realmente faz sentido.",
+    logoMark: "RD",
+    broker: {
+      fullName: "Rafaela Duarte",
+      role: "Corretora de imóveis",
+      bio: "Atendo compradores e locatários na Grande Florianópolis. Cada imóvel da minha carteira tem tour em 3D, para você economizar visitas e decidir com calma. Este perfil é um exemplo de demonstração.",
+      regions: ["Trindade", "Lagoa da Conceição", "Centro"],
+      specialties: ["Apartamentos", "Primeiro imóvel", "Locação"],
+    },
+    theme: {
+      brand: "#0f5c5c",
+      brandInk: "#ffffff",
+      accent: "#f0a43a",
+      surface: "#fbf7f2",
+      surfaceAlt: "#ffffff",
+      ink: "#12302f",
+      muted: "#5e7370",
+      radius: "14px",
+      headingFont: "DM Serif Display",
+      bodyFont: "DM Sans",
+      headingWeight: 400,
+    },
+    contact: {
+      whatsapp: "5548999990004",
+      phone: "(48) 99999-0004",
+      email: "rafaela@exemplo.example",
+      city: "Florianópolis, SC",
+      creci: "CRECI 00000-F (exemplo)",
+    },
+  },
 };
 
 export const tenantList = Object.values(tenants);
 
-export const getTenant = (id: string): Tenant | undefined => tenants[id];
+// hasOwn: ids como "constructor" ou "toString" não podem achar nada em Object.prototype
+export const getTenant = (id: string): Tenant | undefined =>
+  Object.hasOwn(tenants, id) ? tenants[id] : undefined;

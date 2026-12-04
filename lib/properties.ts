@@ -22,6 +22,9 @@ export type Property = {
   /** Fotos enviadas pela imobiliária. Sem URL, mostramos um placeholder. */
   photos: { label: string; hue: number; url?: string }[];
   tour: TourStyle;
+  /** false = rascunho (só aparece no painel). Ausente conta como publicado. */
+  published?: boolean;
+  updatedAt?: string;
 };
 
 export const properties: Property[] = [
@@ -142,11 +145,83 @@ export const properties: Property[] = [
     ],
     tour: { floor: "#4b4b50", wall: "#8d8d92", accent: "#ff5a1f" },
   },
+  // ───────── Rafaela Duarte (corretora)
+  {
+    id: "trindade-302",
+    tenantId: "rafaela",
+    title: "Apartamento 2 quartos na Trindade",
+    neighborhood: "Trindade",
+    city: "Florianópolis, SC",
+    mode: "venda",
+    price: 780_000,
+    condo: 650,
+    area: 64,
+    bedrooms: 2,
+    bathrooms: 1,
+    parking: 1,
+    description:
+      "A cinco minutos da UFSC, com sol da manhã e varanda. Condomínio pequeno e tranquilo, pronto para morar ou investir.",
+    features: ["Varanda", "Sol da manhã", "Perto da UFSC", "Pet friendly"],
+    photos: [
+      { label: "Sala", hue: 170 },
+      { label: "Quarto", hue: 200 },
+      { label: "Cozinha", hue: 40 },
+    ],
+    tour: { floor: "#c4a77d", wall: "#f4efe6", accent: "#0f5c5c" },
+  },
+  {
+    id: "lagoa-studio",
+    tenantId: "rafaela",
+    title: "Studio mobiliado na Lagoa da Conceição",
+    neighborhood: "Lagoa da Conceição",
+    city: "Florianópolis, SC",
+    mode: "aluguel",
+    price: 3900,
+    condo: 420,
+    area: 32,
+    bedrooms: 1,
+    bathrooms: 1,
+    parking: 0,
+    description:
+      "Studio a duas quadras da Lagoa, com cozinha integrada e varanda. Ideal para quem trabalha em casa.",
+    features: ["Mobiliado", "Varanda", "Internet incluída"],
+    photos: [
+      { label: "Estar", hue: 190 },
+      { label: "Cozinha", hue: 35 },
+    ],
+    tour: { floor: "#b8a58a", wall: "#eef2f0", accent: "#f0a43a" },
+  },
+  {
+    id: "centro-801",
+    tenantId: "rafaela",
+    title: "Apartamento 3 quartos no Centro",
+    neighborhood: "Centro",
+    city: "Florianópolis, SC",
+    mode: "venda",
+    price: 1_150_000,
+    condo: 1100,
+    area: 96,
+    bedrooms: 3,
+    bathrooms: 2,
+    parking: 2,
+    description:
+      "Andar alto, vista para a baía e duas vagas. Sala ampla, cozinha reformada e suíte com armários.",
+    features: ["Vista para a baía", "Suíte", "2 vagas", "Reformado"],
+    photos: [
+      { label: "Sala", hue: 215 },
+      { label: "Suíte", hue: 280 },
+      { label: "Cozinha", hue: 25 },
+      { label: "Banheiro", hue: 180 },
+    ],
+    tour: { floor: "#9a8f84", wall: "#f0ede8", accent: "#12302f" },
+    published: false,
+  },
 ];
 
 export const propertiesFor = (tenantId: string) =>
   properties.filter((p) => p.tenantId === tenantId);
 
+/** Seed de demonstração. Em execução, o que vale é o armazenamento (lib/property-store.ts). */
 export const getProperty = (tenantId: string, id: string) =>
   properties.find((p) => p.tenantId === tenantId && p.id === id);
 
@@ -156,3 +231,5 @@ export const formatPrice = (p: Property) =>
     currency: "BRL",
     maximumFractionDigits: 0,
   }) + (p.mode === "aluguel" ? "/mês" : "");
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

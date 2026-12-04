@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { Photo } from "@/components/PhotoPlaceholder";
 import { Suspense } from "react";
 import { TourFallback, TourLoader } from "@/components/tour/TourLoader";
+import { connection } from "next/server";
 import { formatPrice, getProperty, properties } from "@/lib/properties";
+import { getPublished } from "@/lib/property-store";
 import { getTenant } from "@/lib/tenants";
 
 export const generateStaticParams = () =>
@@ -11,14 +13,24 @@ export const generateStaticParams = () =>
 
 export async function generateMetadata({ params }: PageProps<"/[tenant]/imovel/[id]">) {
   const { tenant, id } = await params;
+  // título só para o seed; imóveis criados no painel usam o título padrão do site
   const p = getProperty(tenant, id);
-  return p ? { title: `${p.title} — ${getTenant(tenant)?.name}` } : {};
+  return p ? { title: `${p.title} — ${getTenant(tenant)?.name}` } : { title: getTenant(tenant)?.name };
 }
 
-export default async function PropertyPage({ params }: PageProps<"/[tenant]/imovel/[id]">) {
+export default function PropertyPage(props: PageProps<"/[tenant]/imovel/[id]">) {
+  return (
+    <Suspense fallback={<div className="mx-auto h-[60vh] max-w-6xl animate-pulse px-5 py-8" />}>
+      <PropertyBody {...props} />
+    </Suspense>
+  );
+}
+
+async function PropertyBody({ params }: PageProps<"/[tenant]/imovel/[id]">) {
   const { tenant: tid, id } = await params;
+  await connection(); // imóveis editáveis: sempre o que está salvo agora
   const tenant = getTenant(tid);
-  const p = getProperty(tid, id);
+  const p = tenant ? await getPublished(tid, id) : undefined;
   if (!tenant || !p) notFound();
 
   const msg = encodeURIComponent(`Olá! Tenho interesse no imóvel "${p.title}" (${p.neighborhood}).`);
@@ -106,7 +118,7 @@ export default async function PropertyPage({ params }: PageProps<"/[tenant]/imov
 
         <aside className="h-fit rounded-(--radius) bg-surface-alt p-5 ring-1 ring-ink/10 md:sticky md:top-24">
           <h3 className="text-lg">Gostou? Agende uma visita</h3>
-          <p className="mt-1 text-sm text-muted">Fale agora com um corretor da {tenant.name}.</p>
+          <p className="mt-1 text-sm text-muted">{tenant.kind === "corretor" ? `Fale direto com ${tenant.name}.` : `Fale agora com um corretor da ${tenant.name}.`}</p>
           <a
             href={`https://wa.me/${tenant.contact.whatsapp}?text=${msg}`}
             className="mt-4 block rounded-(--radius) bg-brand py-3 text-center font-semibold text-brand-ink"
