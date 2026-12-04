@@ -10,8 +10,8 @@ import { Pool } from "pg";
  * leituras mostram só os dados de demonstração e escritas recusam (StorageNotConfigured).
  */
 export class StorageNotConfigured extends Error {
-  constructor(what = "banco de dados") {
-    super(`${what} não configurado: defina DATABASE_URL (Postgres)`);
+  constructor(what = "banco de dados", hint = "defina DATABASE_URL (Postgres)") {
+    super(`${what} não configurado: ${hint}`);
   }
 }
 

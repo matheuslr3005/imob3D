@@ -1,13 +1,16 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { assertWritable, db, diskAllowed, hasDb } from "../db";
+import { get, put } from "@vercel/blob";
+import { assertWritable, StorageNotConfigured, db, diskAllowed, hasDb } from "../db";
 import type { Capture, CaptureVariant } from "./types";
 
 /**
  * Metadados das capturas: Postgres quando há DATABASE_URL; senão arquivos em .data/ (só desenvolvimento).
- * Os ARQUIVOS dos modelos (.ply/.spz) ainda ficam em disco: em produção falta o Vercel Blob (pendente).
+ * Arquivos dos modelos (.ply/.spz): Vercel Blob (privado) quando configurado; senão disco, só em desenvolvimento.
  */
 const ROOT = path.join(process.cwd(), ".data");
 const CAPTURES = path.join(ROOT, "captures");
@@ -137,9 +140,49 @@ export const fileSize = async (name: string) => {
   }
 };
 
+/** Blob configurado? Na Vercel, conectar um Blob store ao projeto define BLOB_STORE_ID (OIDC) ou o token. */
+export const hasBlob = () => !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+
+const blobPath = (name: string) => {
+  filePath(name); // só valida o formato do nome (<id>.<ext>); nunca confiar em nome vindo de fora
+  return `models/${name}`;
+};
+
+const FILES_MISSING = () =>
+  new StorageNotConfigured("Armazenamento de modelos 3D", "conecte um Vercel Blob store ao projeto (BLOB_STORE_ID)");
+
+const MULTIPART_ABOVE = 50 * 1024 ** 2;
+
 export const writeModelFile = async (name: string, data: Uint8Array) => {
+  if (hasBlob()) {
+    await put(blobPath(name), Buffer.from(data), {
+      access: "private",
+      contentType: "application/octet-stream",
+      addRandomSuffix: false,
+      allowOverwrite: true, // o nome vem do id da captura: regravar o mesmo modelo é seguro
+      multipart: data.byteLength > MULTIPART_ABOVE,
+    });
+    return;
+  }
+  if (!diskAllowed()) throw FILES_MISSING();
   await ensure();
   await writeFile(filePath(name), data);
+};
+
+/** Abre o arquivo do modelo para entrega (stream). null se não existir. */
+export const openModelFile = async (name: string): Promise<{ stream: ReadableStream; size: number } | null> => {
+  if (hasBlob()) {
+    const r = await get(blobPath(name), { access: "private" });
+    if (!r || r.statusCode !== 200) return null;
+    return { stream: r.stream, size: r.blob.size };
+  }
+  if (!diskAllowed()) return null;
+  try {
+    const size = (await stat(filePath(name))).size;
+    return { stream: Readable.toWeb(createReadStream(filePath(name))) as ReadableStream, size };
+  } catch {
+    return null;
+  }
 };
 
 export const FILES_DIR = FILES;

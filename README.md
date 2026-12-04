@@ -106,8 +106,19 @@ colunas só para o que se consulta (cliente, imóvel, status, id da cena do prov
 - Testado contra Postgres 16 local: CRUD, seed idempotente sob 8 leituras simultâneas, rascunho oculto
   da vitrine, isolamento entre clientes, capturas (upsert, filtro, busca por id do provedor) e o guard de
   produção; depois, API + páginas públicas com `next start`. **Não testado** num Postgres gerenciado.
-- **Os arquivos dos modelos 3D (`.ply`/`.spz`) continuam em disco**: falta o Vercel Blob. Sem isso,
-  o pipeline de capturas ainda não funciona em produção.
+### Arquivos dos modelos 3D (Vercel Blob)
+
+Os `.ply`/`.spz` ficam num **Vercel Blob store privado** (`models/<id>.<ext>`), gravados por
+`writeModelFile` e entregues por `/api/captures/<id>/model` (rota pública, só serve captura `ready`).
+Conecte um Blob store ao projeto na Vercel: isso define `BLOB_STORE_ID` (com OIDC) ou
+`BLOB_READ_WRITE_TOKEN`, e o código passa a usar o Blob sozinho.
+
+- Sem Blob, em desenvolvimento: disco (`.data/files/`). Em produção: a gravação responde **503**.
+- Arquivos acima de 50 MB sobem em partes (`multipart`).
+- Testado: gravar/ler/nome malicioso/guard de produção/disco, **com um módulo `@vercel/blob`
+  simulado**, e o pipeline mock completo em dev. **Não testado contra um Blob real** (precisa do
+  projeto e do store na Vercel): a primeira captura real em produção é o teste de verdade.
+- Upload do vídeo: do navegador direto para a URL pré-assinada do Splat3D; só o modelo pronto passa pelo Blob.
 
 ### O que foi testado e o que não
 
@@ -132,7 +143,7 @@ colunas só para o que se consulta (cliente, imóvel, status, id da cena do prov
 ## Próximos passos
 
 1. Rodar uma captura real no Splat3D e ajustar o adaptador.
-2. Vercel Blob (privado) para os arquivos dos modelos; provisionar o Postgres real (Neon pela Vercel).
+2. Provisionar na Vercel o Postgres (Neon) e o Blob store e testar de verdade.
 3. Login por imobiliária; domínio próprio / subdomínio (`proxy.ts` mapeando host → tenant).
 4. iPhone: AR via Quick Look (exporta `.usdz`), pois o Safari não tem WebXR.
 5. Leads (formulário, WhatsApp, agenda de visitas).
