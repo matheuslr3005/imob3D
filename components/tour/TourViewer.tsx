@@ -27,6 +27,8 @@ type Props = {
   fullHref?: string;
   /** Modelos gerados do vídeo/fotos (um por versão). Sem eles, só a maquete procedural. */
   models?: Partial<Record<CaptureVariant, TourModel>>;
+  /** tela de calibração: mostra grade/haste de referência */
+  calibration?: boolean;
 };
 
 type OrientationCtor = typeof DeviceOrientationEvent & {
@@ -40,6 +42,7 @@ export default function TourViewer({
   variant = "full",
   fullHref,
   models,
+  calibration,
 }: Props) {
   const [api] = useState(() => new TourApi());
   const store = useMemo(
@@ -124,6 +127,7 @@ export default function TourViewer({
         mode={mode}
         model={model}
         onModelStatus={setModelStatus}
+        calibration={calibration}
       />
 
       {real && modelStatus === "loading" && (
@@ -232,7 +236,7 @@ export default function TourViewer({
             {gyroOn ? "Giroscópio: ligado" : "Usar giroscópio"}
           </button>
         )}
-        {missingVariant && (
+        {missingVariant && !calibration && (
           <div className="max-w-56 rounded-lg bg-black/70 px-3 py-2 text-xs text-white">
             Ainda não há captura {furnished ? "mobiliada" : "vazia"} deste imóvel.
           </div>

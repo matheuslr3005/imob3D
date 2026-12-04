@@ -47,6 +47,17 @@ const call = async (path: string, init: RequestInit = {}, extraHeaders: Record<s
   return res;
 };
 
+/**
+ * Webhook só é registrado quando há URL pública https e segredo configurados.
+ * (em localhost o provedor não alcança a máquina; nesse caso o painel faz polling)
+ */
+const webhookFields = () => {
+  const base = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "");
+  const secret = process.env.SPLAT3D_WEBHOOK_SECRET;
+  if (!base?.startsWith("https://") || !secret) return {};
+  return { webhook_url: `${base}/api/webhooks/splat3d`, webhook_secret: secret };
+};
+
 const json = (body: unknown) => ({
   method: "POST",
   body: JSON.stringify(body),
@@ -56,13 +67,16 @@ const json = (body: unknown) => ({
 export const splat3d: ReconstructionProvider = {
   name: "splat3d",
 
-  async create({ title, contentType, size }) {
+  async create({ title, contentType, size, capMax }) {
     const res = await call("/v1/scenes", {
       ...json({
         title,
         content_type: contentType,
         file_size: size,
         preset: process.env.SPLAT3D_PRESET ?? "standard",
+        // limite de gaussianas (100 mil a 8 milhões); não altera o preço da cena
+        training: { cap_max: capMax },
+        ...webhookFields(),
       }),
     });
     const { data } = await res.json();

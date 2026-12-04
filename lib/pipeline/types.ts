@@ -15,6 +15,22 @@ export type CaptureStatus =
   | "ready"
   | "failed";
 
+/**
+ * Peso do modelo = máximo de gaussianas mantidas no treino. Mais gaussianas = mais fiel e mais pesado.
+ * "Leve" mira celulares simples; "Alta" é para desktop/Wi-Fi. O preço no provedor não muda.
+ */
+export type CaptureQuality = "light" | "standard" | "high";
+export const QUALITY_CAP: Record<CaptureQuality, number> = {
+  light: 600_000,
+  standard: 1_000_000,
+  high: 2_000_000,
+};
+export const QUALITY_LABEL: Record<CaptureQuality, string> = {
+  light: "Leve (celulares)",
+  standard: "Padrão",
+  high: "Alta (desktop)",
+};
+
 export type ModelFormat = "spz" | "ply" | "sog" | "splat";
 
 /**
@@ -47,6 +63,7 @@ export type Capture = {
   tenantId: string;
   propertyId: string;
   variant: CaptureVariant;
+  quality?: CaptureQuality;
   provider: string;
   providerSceneId?: string;
   status: CaptureStatus;
@@ -83,6 +100,8 @@ export interface ReconstructionProvider {
     title: string;
     contentType: string;
     size: number;
+    /** máximo de gaussianas do modelo final */
+    capMax: number;
   }): Promise<{ providerSceneId: string; upload: UploadTarget }>;
   /** Dispara o processamento (aqui o provedor cobra). Só chamar depois do upload. */
   start(capture: Capture): Promise<void>;

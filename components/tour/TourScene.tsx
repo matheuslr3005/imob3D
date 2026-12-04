@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { XR, useXR, type XRStore } from "@react-three/xr";
 import * as THREE from "three";
@@ -52,6 +52,8 @@ type SceneProps = {
   mode: "maquete" | "real";
   model?: TourModel;
   onModelStatus: (s: "loading" | "ready" | "error") => void;
+  /** mostra grade e haste de 1,8 m (tela de calibração) */
+  calibration?: boolean;
 };
 
 export default function TourScene({ store, ...props }: SceneProps) {
@@ -69,7 +71,7 @@ export default function TourScene({ store, ...props }: SceneProps) {
   );
 }
 
-function World({ style, furnished, gyroOn, api, startRoomId, onRoom, mode, model, onModelStatus }: Omit<SceneProps, "store">) {
+function World({ style, furnished, gyroOn, api, startRoomId, onRoom, mode, model, onModelStatus, calibration }: Omit<SceneProps, "store">) {
   const xrMode = useXR((s) => s.mode); // "immersive-ar" | "immersive-vr" | null
   const inAR = xrMode === "immersive-ar";
   const real = mode === "real" && !!model;
@@ -84,7 +86,10 @@ function World({ style, furnished, gyroOn, api, startRoomId, onRoom, mode, model
 
       {/* Em AR, o usuário nasce em (0,0,0) do mundo real: deslocamos a casa para ele "nascer" na sala. */}
       {real ? (
-        <SplatWorld model={model} onStatus={onModelStatus} api={api} />
+        <>
+          <SplatWorld model={model} onStatus={onModelStatus} api={api} />
+          {calibration && <CalibrationAids />}
+        </>
       ) : (
         <group position={inAR ? [-start.spawn.x, 0, -start.spawn.z] : [0, 0, 0]}>
           <House style={style} furnished={furnished} inAR={inAR} />
@@ -114,6 +119,17 @@ const FILE_TYPES = {
   sog: SplatFileType.PCSOGSZIP,
 } as const;
 
+const applyTransform = (mesh: SplatMesh, t: TourModel["transform"]) => {
+  mesh.scale.setScalar(t.scale);
+  mesh.rotation.set(
+    THREE.MathUtils.degToRad(t.rotX),
+    THREE.MathUtils.degToRad(t.rotY),
+    THREE.MathUtils.degToRad(t.rotZ),
+  );
+  mesh.position.set(t.offsetX, t.offsetY, t.offsetZ);
+  mesh.updateMatrixWorld(true);
+};
+
 function SplatWorld({
   model,
   onStatus,
@@ -136,37 +152,75 @@ function SplatWorld({
   }, [gl, scene]);
 
   const { url, format } = model;
-  const { scale, rotX, rotY, rotZ, offsetX, offsetY, offsetZ } = model.transform;
+  const t = model.transform;
+  const meshRef = useRef<SplatMesh | null>(null);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  });
+  const [loaded, setLoaded] = useState(0); // sobe a cada modelo carregado
+
+  // 1) baixa e decodifica o arquivo UMA vez por url/formato (a transformação é reaplicada à parte)
   useEffect(() => {
     let cancelled = false;
     onStatus("loading");
     const mesh = new SplatMesh({ url, fileType: FILE_TYPES[format] });
-    mesh.scale.setScalar(scale);
-    mesh.rotation.set(THREE.MathUtils.degToRad(rotX), THREE.MathUtils.degToRad(rotY), THREE.MathUtils.degToRad(rotZ));
-    mesh.position.set(offsetX, offsetY, offsetZ);
+    applyTransform(mesh, tRef.current);
     scene.add(mesh);
     mesh.initialized
       .then(() => {
         if (cancelled) return;
-        // limites da cena no mundo, com folga para a câmera não encostar na "parede"
-        mesh.updateMatrixWorld(true);
-        const box = mesh.getBoundingBox(true).applyMatrix4(mesh.matrixWorld);
-        const m = 0.35;
-        if (box.max.x - box.min.x > 2 * m && box.max.z - box.min.z > 2 * m) {
-          api.setBounds({ x0: box.min.x + m, x1: box.max.x - m, z0: box.min.z + m, z1: box.max.z - m });
-        }
+        meshRef.current = mesh;
+        setLoaded((n) => n + 1);
         onStatus("ready");
       })
       .catch(() => !cancelled && onStatus("error"));
     return () => {
       cancelled = true;
+      meshRef.current = null;
       api.setBounds(null);
       scene.remove(mesh);
       mesh.dispose();
     };
-  }, [scene, api, url, format, scale, rotX, rotY, rotZ, offsetX, offsetY, offsetZ, onStatus]);
+  }, [scene, api, url, format, onStatus]);
+
+  // 2) calibração ao vivo: reaplica escala/rotação/deslocamento sem recarregar o modelo
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    applyTransform(mesh, t);
+    // limites da cena no mundo (com folga para a câmera não encostar na "parede").
+    // Atrasado para não recalcular a cada tique de um slider.
+    const id = setTimeout(() => {
+      const box = mesh.getBoundingBox(true).applyMatrix4(mesh.matrixWorld);
+      const m = 0.35;
+      api.setBounds(
+        box.max.x - box.min.x > 2 * m && box.max.z - box.min.z > 2 * m
+          ? { x0: box.min.x + m, x1: box.max.x - m, z0: box.min.z + m, z1: box.max.z - m }
+          : null,
+      );
+    }, 250);
+    return () => clearTimeout(id);
+  }, [loaded, api, t.scale, t.rotX, t.rotY, t.rotZ, t.offsetX, t.offsetY, t.offsetZ, t]);
 
   return null;
+}
+
+/** Referências de tamanho para calibrar: grade de 1 m no piso (y=0) e uma haste de 1,8 m. */
+function CalibrationAids() {
+  return (
+    <group>
+      <gridHelper args={[20, 20, "#ffd400", "#8a8a8a"]} position={[0, 0.005, 0]} />
+      <mesh position={[0, 0.9, -1.5]}>
+        <cylinderGeometry args={[0.025, 0.025, 1.8, 12]} />
+        <meshBasicMaterial color="#ff3b30" />
+      </mesh>
+      <mesh position={[0, 1.8, -1.5]}>
+        <sphereGeometry args={[0.07, 12, 12]} />
+        <meshBasicMaterial color="#ff3b30" />
+      </mesh>
+    </group>
+  );
 }
 
 // ───────────────────────── Casa

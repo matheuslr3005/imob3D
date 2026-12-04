@@ -63,6 +63,9 @@ export const listCaptures = async (filter?: { tenantId?: string; propertyId?: st
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 };
 
+export const findByProviderScene = async (providerSceneId: string) =>
+  (await listCaptures()).find((c) => c.providerSceneId === providerSceneId) ?? null;
+
 /** Captura pronta mais recente de cada versão do imóvel (usada pelo tour público). */
 export const readyModels = async (tenantId: string, propertyId: string) => {
   const list = await listCaptures({ tenantId, propertyId });

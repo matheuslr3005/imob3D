@@ -32,7 +32,9 @@ const locks = new Map<string, Promise<Capture>>();
  * captura compartilham uma única execução, evitando baixar o modelo duas vezes.
  */
 export const refresh = (c: Capture): Promise<Capture> => {
-  if (c.status !== "processing") return Promise.resolve(c);
+  // "failed" também: o provedor pode enviar scene.completed depois de scene.failed
+  if (c.status !== "processing" && c.status !== "failed") return Promise.resolve(c);
+  if (c.status === "failed" && !c.providerSceneId) return Promise.resolve(c);
   const running = locks.get(c.id);
   if (running) return running;
   const p = doRefresh(c).finally(() => locks.delete(c.id));

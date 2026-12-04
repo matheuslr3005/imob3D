@@ -42,8 +42,18 @@ painel (/<imobiliaria>/admin)
   fica em `PIPELINE_PROVIDER`; sem ela, usa `splat3d` se houver `SPLAT3D_API_KEY`, senão `mock`.
 - **Mobiliado / Vazio** = duas capturas do mesmo imóvel (uma de cada). O tour alterna entre elas.
 - **Viewer**: Spark (three.js). Modo "Fotorrealista" (splat) e "Maquete" (planta procedural, com AR).
+- **Peso do modelo**: ao enviar, escolha Leve (~600 mil gaussianas), Padrão (1 mi) ou Alta (2 mi).
+  Vai como `training.cap_max` para o provedor (não muda o preço da cena). Use "Leve" para celulares
+  simples. Ainda não medimos o desempenho em aparelhos reais.
 - **Calibração**: cada captura guarda `transform` (escala, rotação, deslocamento). Vídeo sozinho não
-  dá escala real nem "para cima" garantido. Ajuste via `PATCH /api/captures/:id`.
+  dá escala real nem "para cima" garantido. No painel, "Calibrar escala e piso" abre
+  `/<imobiliaria>/admin/calibrar/<id>`: prévia ao vivo com grade de 1 m no piso e haste de 1,8 m,
+  sliders e botões (virar de cabeça para baixo, girar 90°). Ao mexer nos sliders o modelo não é
+  baixado de novo. "Salvar" grava via `PATCH /api/captures/:id`.
+- **Webhook**: `POST /api/webhooks/splat3d` valida `X-Splat-Signature` (HMAC-SHA256 de
+  `<t>.<corpo>`, rejeita mais de 5 min) e só usa o evento como gatilho: o estado vem de
+  `GET /v1/scenes/:id`. Só é registrado na criação da cena se `PUBLIC_BASE_URL` (https) e
+  `SPLAT3D_WEBHOOK_SECRET` existirem; em localhost o painel segue com polling.
 
 ### Variáveis de ambiente
 
@@ -53,26 +63,35 @@ painel (/<imobiliaria>/admin)
 | `SPLAT3D_API_KEY` | Chave do provedor real (escopos `read:scenes` e `write:scenes`). |
 | `PIPELINE_PROVIDER` | `splat3d` ou `mock`. |
 | `SPLAT3D_PRESET` | `fast`, `standard` (padrão), `quality`, `ultra`. |
+| `PUBLIC_BASE_URL` | URL pública https do site (ex.: `https://app.exemplo.com`); habilita o webhook. |
+| `SPLAT3D_WEBHOOK_SECRET` | Segredo para assinar/validar o webhook do Splat3D. |
+| `SPLAT3D_API_URL` | Só para testes: aponta o adaptador para um servidor falso. |
 
-### O que ainda NÃO está verificado nem pronto
+### O que foi testado e o que não
 
-- O adaptador do Splat3D **nunca rodou contra a API real** (sem chave neste ambiente). Ele segue o
-  OpenAPI, mas o primeiro teste real pode revelar ajustes. Em especial: o upload vai do navegador
-  direto para a URL pré-assinada, o que exige CORS liberado no bucket deles.
-- Armazenamento em **disco local** (`.data/`): serve para desenvolvimento. Na Vercel o disco é efêmero.
-  Em produção: banco para os metadados e Vercel Blob/S3 para os arquivos (`lib/pipeline/store.ts`).
-- O status só avança quando alguém consulta (o painel faz polling). Em produção, usar o webhook do
-  provedor (`scene.completed` / `scene.failed`) ou um job agendado.
+- Testado: pipeline completo com o provedor `mock`; adaptador contra um **servidor falso que valida
+  o OpenAPI** (criação, upload pré-assinado, `/process` com Idempotency-Key, polling, download,
+  402 sem créditos, 409 sem arquivo, webhook com assinatura válida/inválida); renderização de um
+  splat interno real no tour e calibração ao vivo (scripts de teste ficaram fora do repositório).
+- O adaptador do Splat3D **nunca rodou contra a API real** (sem chave neste ambiente). O primeiro
+  teste real pode revelar ajustes. Em especial: o upload vai do navegador direto para a URL
+  pré-assinada, o que exige CORS liberado no bucket deles.
+- Armazenamento em **disco local** (`.data/`): serve para desenvolvimento. Na Vercel o disco é
+  efêmero e somente leitura; **sem trocar isso o pipeline não funciona em produção**. Trocar
+  `lib/pipeline/store.ts` por banco (metadados) + Vercel Blob/S3 (arquivos). A interface é pequena.
+- O status do provedor `mock` só avança quando alguém consulta (painel com polling).
 - Splat não tem parede sólida: a câmera é contida na caixa do modelo, mas atravessa móveis e paredes
-  internas. Colisão real pede uma planta/malha derivada do modelo.
+  internas. Colisão real pede uma planta/malha derivada do modelo. Também aparecem "manchas"
+  (floaters) onde a cobertura do vídeo foi ruim: filme devagar, com boa luz, cobrindo cantos e teto.
 - AR em tamanho real só existe na maquete. Splat em AR (Spark tem suporte a XR) fica para depois.
 - A proteção por `ADMIN_KEY` é provisória; falta login por imobiliária.
+- Para testar sem vídeo: `node scripts/import-splat.mjs <imobiliaria> <imovel> <furnished|empty> <arquivo>`
+  (só desenvolvimento). Cuidado com a licença: cenas públicas de pesquisa não podem ir a clientes.
 
 ## Próximos passos
 
 1. Rodar uma captura real no Splat3D e ajustar o adaptador.
-2. Webhook do provedor + Vercel Blob + banco (Postgres).
-3. Painel de calibração com prévia ao vivo (escala, rotação, altura do piso).
-4. Login por imobiliária; domínio próprio / subdomínio (`proxy.ts` mapeando host → tenant).
-5. iPhone: AR via Quick Look (exporta `.usdz`), pois o Safari não tem WebXR.
-6. Leads (formulário, WhatsApp, agenda de visitas).
+2. Vercel Blob + banco (Postgres) no lugar do disco local.
+3. Login por imobiliária; domínio próprio / subdomínio (`proxy.ts` mapeando host → tenant).
+4. iPhone: AR via Quick Look (exporta `.usdz`), pois o Safari não tem WebXR.
+5. Leads (formulário, WhatsApp, agenda de visitas).

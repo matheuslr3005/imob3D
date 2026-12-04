@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Capture } from "@/lib/pipeline/types";
+import { QUALITY_LABEL, type Capture, type CaptureQuality } from "@/lib/pipeline/types";
 
 type Prop = { id: string; title: string };
 
@@ -28,6 +28,7 @@ export default function CapturesPanel({ tenantId, properties }: { tenantId: stri
   const [key, setKey] = useState("");
   const [propertyId, setPropertyId] = useState(properties[0]?.id ?? "");
   const [variant, setVariant] = useState<"furnished" | "empty">("furnished");
+  const [quality, setQuality] = useState<CaptureQuality>("standard");
   const [file, setFile] = useState<File | null>(null);
   const [captures, setCaptures] = useState<Capture[]>([]);
   const [busy, setBusy] = useState(false);
@@ -104,7 +105,7 @@ export default function CapturesPanel({ tenantId, properties }: { tenantId: stri
         method: "POST",
         headers: headers({ "Content-Type": "application/json" }),
         body: JSON.stringify({
-          tenantId, propertyId, variant, filename: file.name, contentType, size: file.size,
+          tenantId, propertyId, variant, quality, filename: file.name, contentType, size: file.size,
         }),
       });
       const cj = await created.json();
@@ -173,6 +174,23 @@ export default function CapturesPanel({ tenantId, properties }: { tenantId: stri
           </label>
         </div>
         <label className="block text-sm">
+          <span className="font-semibold">Peso do modelo</span>
+          <select
+            value={quality}
+            onChange={(e) => setQuality(e.target.value as CaptureQuality)}
+            className="mt-1 w-full rounded-(--radius) border border-ink/20 bg-surface px-3 py-2"
+          >
+            {(Object.keys(QUALITY_LABEL) as CaptureQuality[]).map((q) => (
+              <option key={q} value={q}>
+                {QUALITY_LABEL[q]}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-muted">
+            “Leve” carrega rápido em celulares simples; “Alta” é mais fiel, mas pesa mais.
+          </span>
+        </label>
+        <label className="block text-sm">
           <span className="font-semibold">Vídeo (.mp4/.mov, mínimo 30 s) ou fotos (.zip)</span>
           <input
             type="file"
@@ -233,9 +251,12 @@ export default function CapturesPanel({ tenantId, properties }: { tenantId: stri
               )}
               {c.status === "failed" && <p className="mt-2 text-sm text-red-600">{c.error}</p>}
               {c.status === "ready" && (
-                <p className="mt-2 text-sm">
+                <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
                   <Link href={`/${tenantId}/imovel/${c.propertyId}/tour`} className="font-semibold text-brand underline">
                     Abrir tour fotorrealista →
+                  </Link>
+                  <Link href={`/${tenantId}/admin/calibrar/${c.id}`} className="font-semibold text-brand underline">
+                    Calibrar escala e piso
                   </Link>
                 </p>
               )}

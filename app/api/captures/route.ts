@@ -1,7 +1,13 @@
 import { activeProvider } from "@/lib/pipeline";
 import { checkAdmin } from "@/lib/pipeline/auth";
 import { listCaptures, newCaptureId, saveCapture } from "@/lib/pipeline/store";
-import { defaultTransform, type Capture, type CaptureVariant } from "@/lib/pipeline/types";
+import {
+  QUALITY_CAP,
+  defaultTransform,
+  type Capture,
+  type CaptureQuality,
+  type CaptureVariant,
+} from "@/lib/pipeline/types";
 import { getProperty } from "@/lib/properties";
 
 const MAX_BYTES = 5 * 1024 ** 3; // limite do provedor
@@ -27,6 +33,8 @@ export async function POST(req: Request) {
   const propertyId = typeof b?.propertyId === "string" ? b.propertyId : "";
   const variant: CaptureVariant | null =
     b?.variant === "furnished" || b?.variant === "empty" ? b.variant : null;
+  const quality: CaptureQuality =
+    b?.quality === undefined ? "standard" : (b.quality as CaptureQuality);
   const contentType = typeof b?.contentType === "string" ? b.contentType : "";
   const size = Number(b?.size);
   const filename = typeof b?.filename === "string" ? b.filename.slice(0, 200) : "";
@@ -34,6 +42,8 @@ export async function POST(req: Request) {
   const property = getProperty(tenantId, propertyId);
   if (!property) return Response.json({ error: "imóvel não encontrado" }, { status: 404 });
   if (!variant) return Response.json({ error: "variant deve ser furnished ou empty" }, { status: 400 });
+  if (typeof quality !== "string" || !Object.hasOwn(QUALITY_CAP, quality))
+    return Response.json({ error: "quality deve ser light, standard ou high" }, { status: 400 });
   if (!OK_TYPES.test(contentType))
     return Response.json({ error: "envie um vídeo (mp4/mov) ou um .zip de fotos" }, { status: 400 });
   if (!Number.isFinite(size) || size <= 0 || size > MAX_BYTES)
@@ -53,12 +63,14 @@ export async function POST(req: Request) {
       title: `${property.title} (${variant === "furnished" ? "mobiliado" : "vazio"})`,
       contentType,
       size,
+      capMax: QUALITY_CAP[quality],
     });
     const capture: Capture = {
       id,
       tenantId,
       propertyId,
       variant,
+      quality,
       provider: provider.name,
       providerSceneId,
       status: "awaiting_upload",
