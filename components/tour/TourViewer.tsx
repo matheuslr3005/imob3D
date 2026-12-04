@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createXRStore } from "@react-three/xr";
 import type { TourStyle } from "@/lib/properties";
+import type { CaptureVariant, TourModel } from "@/lib/pipeline/types";
 import { rooms } from "@/lib/tour-layout";
 import { TourApi } from "./TourScene";
 
@@ -24,13 +25,22 @@ type Props = {
   /** "embed" = dentro da página do imóvel; "full" = tela cheia (link/QR para celular) */
   variant?: "embed" | "full";
   fullHref?: string;
+  /** Modelos gerados do vídeo/fotos (um por versão). Sem eles, só a maquete procedural. */
+  models?: Partial<Record<CaptureVariant, TourModel>>;
 };
 
 type OrientationCtor = typeof DeviceOrientationEvent & {
   requestPermission?: () => Promise<"granted" | "denied">;
 };
 
-export default function TourViewer({ style, title, backHref, variant = "full", fullHref }: Props) {
+export default function TourViewer({
+  style,
+  title,
+  backHref,
+  variant = "full",
+  fullHref,
+  models,
+}: Props) {
   const [api] = useState(() => new TourApi());
   const store = useMemo(
     () => createXRStore({ emulate: false, controller: false, hand: false, offerSession: false }),
@@ -44,6 +54,14 @@ export default function TourViewer({ style, title, backHref, variant = "full", f
   const [arSupported, setArSupported] = useState(false);
   const [hint, setHint] = useState(true);
   const [arMsg, setArMsg] = useState<string | null>(null);
+
+  const hasModels = !!(models?.furnished || models?.empty);
+  const [mode, setMode] = useState<"real" | "maquete">(hasModels ? "real" : "maquete");
+  const [modelStatus, setModelStatus] = useState<"loading" | "ready" | "error">("loading");
+  const wanted: CaptureVariant = furnished ? "furnished" : "empty";
+  const model = models?.[wanted] ?? models?.furnished ?? models?.empty;
+  const real = mode === "real" && !!model;
+  const missingVariant = real && !models?.[wanted];
 
   useEffect(() => {
     const touch = "ontouchstart" in window;
@@ -103,7 +121,26 @@ export default function TourViewer({ style, title, backHref, variant = "full", f
         api={api}
         startRoomId="sala"
         onRoom={setRoom}
+        mode={mode}
+        model={model}
+        onModelStatus={setModelStatus}
       />
+
+      {real && modelStatus === "loading" && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <div className="rounded-full bg-black/60 px-4 py-2 text-sm text-white">Carregando o imóvel…</div>
+        </div>
+      )}
+      {real && modelStatus === "error" && (
+        <div className="absolute inset-0 grid place-items-center p-6">
+          <div className="max-w-xs rounded-lg bg-black/75 p-4 text-center text-sm text-white">
+            Não foi possível carregar o modelo 3D.{" "}
+            <button className="underline" onClick={() => setMode("maquete")}>
+              Ver a maquete
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Topo: voltar + título + cômodos */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-2 bg-linear-to-b from-black/45 to-transparent p-3 pb-8">
@@ -117,7 +154,27 @@ export default function TourViewer({ style, title, backHref, variant = "full", f
           <span className="truncate text-xs font-medium text-white/90">{title}</span>
         </div>
         <div className="pointer-events-auto flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
-          {rooms.map((r) => (
+          {hasModels && (
+            <div className="flex shrink-0 overflow-hidden rounded-full bg-black/55 p-0.5 backdrop-blur">
+              {(
+                [
+                  ["real", "Fotorrealista"],
+                  ["maquete", "Maquete"],
+                ] as const
+              ).map(([m, l]) => (
+                <button
+                  key={m}
+                  onClick={() => setMode(m)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                    mode === m ? "bg-accent text-black" : "text-white/85"
+                  }`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
+          {!real && rooms.map((r) => (
             <button
               key={r.id}
               onClick={() => goTo(r.id)}
@@ -150,7 +207,7 @@ export default function TourViewer({ style, title, backHref, variant = "full", f
         {arMsg && (
           <div className="max-w-56 rounded-lg bg-black/70 px-3 py-2 text-xs text-white">{arMsg}</div>
         )}
-        {arSupported ? (
+        {real ? null : arSupported ? (
           <button
             onClick={enterAR}
             className="rounded-full bg-accent px-4 py-2.5 text-sm font-bold text-black shadow-lg"
@@ -174,6 +231,11 @@ export default function TourViewer({ style, title, backHref, variant = "full", f
           >
             {gyroOn ? "Giroscópio: ligado" : "Usar giroscópio"}
           </button>
+        )}
+        {missingVariant && (
+          <div className="max-w-56 rounded-lg bg-black/70 px-3 py-2 text-xs text-white">
+            Ainda não há captura {furnished ? "mobiliada" : "vazia"} deste imóvel.
+          </div>
         )}
         <div className="flex overflow-hidden rounded-full bg-black/55 p-1 backdrop-blur">
           {[

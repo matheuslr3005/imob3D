@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Photo } from "@/components/PhotoPlaceholder";
-import TourViewer from "@/components/tour/TourViewer";
+import { Suspense } from "react";
+import { TourFallback, TourLoader } from "@/components/tour/TourLoader";
 import { formatPrice, getProperty, properties } from "@/lib/properties";
 import { getTenant } from "@/lib/tenants";
 
@@ -52,13 +53,17 @@ export default async function PropertyPage({ params }: PageProps<"/[tenant]/imov
             Abrir em tela cheia / no celular
           </Link>
         </div>
-        <TourViewer
-          variant="embed"
-          style={p.tour}
-          title={p.title}
-          backHref={`/${tid}/imovel/${id}`}
-          fullHref={`/${tid}/imovel/${id}/tour`}
-        />
+        <Suspense fallback={<TourFallback className="h-[70vh] min-h-[420px] rounded-(--radius)" />}>
+          <TourLoader
+            tenantId={tid}
+            propertyId={id}
+            variant="embed"
+            style={p.tour}
+            title={p.title}
+            backHref={`/${tid}/imovel/${id}`}
+            fullHref={`/${tid}/imovel/${id}/tour`}
+          />
+        </Suspense>
         <p className="mt-2 text-xs text-muted">
           Alterne entre <strong>Mobiliado</strong> e <strong>Vazio</strong>. No Android, toque em “Entrar em AR”
           para andar pelo imóvel em tamanho real.

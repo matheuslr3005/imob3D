@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { XR, useXR, type XRStore } from "@react-three/xr";
 import * as THREE from "three";
+import { SparkRenderer, SplatFileType, SplatMesh } from "@sparkjsdev/spark";
+import type { TourModel } from "@/lib/pipeline/types";
 import type { TourStyle } from "@/lib/properties";
 import {
   EYE_H,
@@ -21,6 +23,11 @@ import {
 /** Ponte entre a interface (joystick, chips de cômodo) e a cena 3D. */
 export class TourApi {
   move = { x: 0, z: 0 };
+  /** Limites (em planta) do modelo fotorrealista: a câmera não sai daqui, já que splat não tem parede sólida. */
+  bounds: { x0: number; x1: number; z0: number; z1: number } | null = null;
+  setBounds(b: TourApi["bounds"]) {
+    this.bounds = b;
+  }
   private jumper: ((roomId: string) => void) | null = null;
   setMove(x: number, z: number) {
     this.move = { x, z };
@@ -41,6 +48,10 @@ type SceneProps = {
   api: TourApi;
   startRoomId: string;
   onRoom: (id: string) => void;
+  /** "maquete" = casa procedural com colisão; "real" = splat gerado das fotos/vídeo */
+  mode: "maquete" | "real";
+  model?: TourModel;
+  onModelStatus: (s: "loading" | "ready" | "error") => void;
 };
 
 export default function TourScene({ store, ...props }: SceneProps) {
@@ -58,28 +69,103 @@ export default function TourScene({ store, ...props }: SceneProps) {
   );
 }
 
-function World({ style, furnished, gyroOn, api, startRoomId, onRoom }: Omit<SceneProps, "store">) {
-  const mode = useXR((s) => s.mode); // "immersive-ar" | "immersive-vr" | null
-  const inAR = mode === "immersive-ar";
+function World({ style, furnished, gyroOn, api, startRoomId, onRoom, mode, model, onModelStatus }: Omit<SceneProps, "store">) {
+  const xrMode = useXR((s) => s.mode); // "immersive-ar" | "immersive-vr" | null
+  const inAR = xrMode === "immersive-ar";
+  const real = mode === "real" && !!model;
   const start = rooms.find((r) => r.id === startRoomId) ?? rooms[0];
 
   return (
     <>
-      {!inAR && <color attach="background" args={["#d6e6f2"]} />}
-      {!inAR && <fog attach="fog" args={["#d6e6f2", 18, 60]} />}
+      {!inAR && <color attach="background" args={[real ? "#101114" : "#d6e6f2"]} />}
+      {!inAR && !real && <fog attach="fog" args={["#d6e6f2", 18, 60]} />}
       <hemisphereLight args={["#ffffff", "#8a7a68", 0.85]} />
       <directionalLight position={[8, 14, 6]} intensity={0.9} />
 
       {/* Em AR, o usuário nasce em (0,0,0) do mundo real: deslocamos a casa para ele "nascer" na sala. */}
-      <group position={inAR ? [-start.spawn.x, 0, -start.spawn.z] : [0, 0, 0]}>
-        <House style={style} furnished={furnished} inAR={inAR} />
-      </group>
+      {real ? (
+        <SplatWorld model={model} onStatus={onModelStatus} api={api} />
+      ) : (
+        <group position={inAR ? [-start.spawn.x, 0, -start.spawn.z] : [0, 0, 0]}>
+          <House style={style} furnished={furnished} inAR={inAR} />
+        </group>
+      )}
 
       {!inAR && (
-        <Player api={api} furnished={furnished} gyroOn={gyroOn} start={start} onRoom={onRoom} />
+        <Player
+          api={api}
+          furnished={furnished}
+          gyroOn={gyroOn}
+          start={start}
+          onRoom={onRoom}
+          free={real}
+        />
       )}
     </>
   );
+}
+
+// ───────────────────────── Modelo fotorrealista (Gaussian Splat)
+
+const FILE_TYPES = {
+  spz: SplatFileType.SPZ,
+  ply: SplatFileType.PLY,
+  sog: SplatFileType.PCSOGSZIP,
+} as const;
+
+function SplatWorld({
+  model,
+  onStatus,
+  api,
+}: {
+  model: TourModel;
+  onStatus: (s: "loading" | "ready" | "error") => void;
+  api: TourApi;
+}) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+
+  useEffect(() => {
+    const spark = new SparkRenderer({ renderer: gl });
+    scene.add(spark);
+    return () => {
+      scene.remove(spark);
+      spark.dispose();
+    };
+  }, [gl, scene]);
+
+  const { url, format } = model;
+  const { scale, rotX, rotY, rotZ, offsetX, offsetY, offsetZ } = model.transform;
+  useEffect(() => {
+    let cancelled = false;
+    onStatus("loading");
+    const mesh = new SplatMesh({ url, fileType: FILE_TYPES[format] });
+    mesh.scale.setScalar(scale);
+    mesh.rotation.set(THREE.MathUtils.degToRad(rotX), THREE.MathUtils.degToRad(rotY), THREE.MathUtils.degToRad(rotZ));
+    mesh.position.set(offsetX, offsetY, offsetZ);
+    scene.add(mesh);
+    mesh.initialized
+      .then(() => {
+        if (cancelled) return;
+        // limites da cena no mundo, com folga para a câmera não encostar na "parede"
+        mesh.updateMatrixWorld(true);
+        const box = mesh.getBoundingBox(true).applyMatrix4(mesh.matrixWorld);
+        const m = 0.35;
+        if (box.max.x - box.min.x > 2 * m && box.max.z - box.min.z > 2 * m) {
+          api.setBounds({ x0: box.min.x + m, x1: box.max.x - m, z0: box.min.z + m, z1: box.max.z - m });
+        }
+        onStatus("ready");
+      })
+      .catch(() => !cancelled && onStatus("error"));
+    return () => {
+      cancelled = true;
+      api.setBounds(null);
+      scene.remove(mesh);
+      mesh.dispose();
+    };
+  }, [scene, api, url, format, scale, rotX, rotY, rotZ, offsetX, offsetY, offsetZ, onStatus]);
+
+  return null;
 }
 
 // ───────────────────────── Casa
@@ -199,24 +285,27 @@ function Player({
   gyroOn,
   start,
   onRoom,
+  free,
 }: {
   api: TourApi;
   furnished: boolean;
   gyroOn: boolean;
   start: (typeof rooms)[number];
   onRoom: (id: string) => void;
+  /** modo fotorrealista: sem planta conhecida, então sem colisão nem detecção de cômodo */
+  free: boolean;
 }) {
   const { camera, gl } = useThree();
   const colliders = useMemo(() => buildColliders(furnished), [furnished]);
   const collidersRef = useRef(colliders);
   useEffect(() => {
-    collidersRef.current = colliders;
-  }, [colliders]);
+    collidersRef.current = free ? [] : colliders;
+  }, [colliders, free]);
 
   const s = useRef({
-    x: start.spawn.x,
-    z: start.spawn.z,
-    yaw: start.spawn.yaw,
+    x: free ? 0 : start.spawn.x,
+    z: free ? 0 : start.spawn.z,
+    yaw: free ? 0 : start.spawn.yaw,
     pitch: -0.1,
     target: null as null | { x: number; z: number; yaw: number },
     gyro: { alpha: 0, beta: 0, gamma: 0, has: false },
@@ -360,13 +449,18 @@ function Player({
       const rects = collidersRef.current;
       if (!hits(st.x + dx, st.z, rects)) st.x += dx;
       if (!hits(st.x, st.z + dz, rects)) st.z += dz;
-      st.x = THREE.MathUtils.clamp(st.x, 0.3, 9.7);
-      st.z = THREE.MathUtils.clamp(st.z, 0.3, 7.7);
+      if (!free) {
+        st.x = THREE.MathUtils.clamp(st.x, 0.3, 9.7);
+        st.z = THREE.MathUtils.clamp(st.z, 0.3, 7.7);
+      } else if (api.bounds) {
+        st.x = THREE.MathUtils.clamp(st.x, api.bounds.x0, api.bounds.x1);
+        st.z = THREE.MathUtils.clamp(st.z, api.bounds.z0, api.bounds.z1);
+      }
     }
 
     camera.position.set(st.x, EYE_H, st.z);
 
-    const r = roomAt(st.x, st.z);
+    const r = free ? undefined : roomAt(st.x, st.z);
     if (r && r.id !== st.room) {
       st.room = r.id;
       onRoom(r.id);
